@@ -1,0 +1,1018 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in,footskip=24pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks,bookmarks=false]{hyperref}
+
+\raggedbottom
+\allowdisplaybreaks
+\emergencystretch=1.5em
+
+\DeclareRobustCommand{\leandecl}[1]{\texttt{\allowbreak #1}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+
+\title[Every Nonnegative Integer Is a Divisor-Quotient Multiplicity]{Every Nonnegative Integer Is a\\Divisor-Quotient Multiplicity}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 11A25; Secondary 11N36, 11N13, 11N25}
+\keywords{Divisor function, refactorable numbers, tau numbers, level-set multiplicity, Selberg sieve, primes in arithmetic progressions, formal verification}
+
+\begin{document}
+
+\begin{abstract}
+For each positive integer $c$, let $\mathcal{S}(c) = \{n \in \mathbb{Z}_{\ge 1} : n = c\,\tau(n)\}$ denote the set of refactorable numbers (also called tau numbers, OEIS A033950) whose quotient $n/\tau(n)$ by the divisor-counting function $\tau(n) = \sum_{d \mid n} 1$ equals $c$, and write $f(c) = |\mathcal{S}(c)|$ (OEIS A051521, introduced by David W. Wilson in 1999). In March 2024, Lingling Tong (MathOverflow Question 467751) asked whether every nonnegative integer $k$ lies in the range of $f$; equivalently, whether the inverse sequence $g(k) = \min\{c \ge 1 : f(c) = k\}$ (OEIS A051522, previously known only for $0 \le k \le 7$, terminating at $g(7) = 27599616$ due to Donovan Johnson in 2012) is defined for every $k \ge 0$.
+
+We answer Tong's question unconditionally in the affirmative and prove that for every integer $k \ge 0$ there exist infinitely many positive integers $c$ with $f(c) = k$. The proof combines four ingredients: (1) an unconditional Dirichlet-series and Selberg upper-bound sieve construction of $t$-tuples of primes $q_1 < \dots < q_t$ such that $q_i - 1 = 2^{a_i} U_i$ has squarefree odd part $U_i$ composed solely of large primes with small reciprocal sum, pairwise coprime odd parts, and superincreasing weights $a_i + \omega(U_i)$, producing odd anchors $M = \prod_{i=1}^t q_i^{q_i - 2}$ for which suitable values of $e$ induce many dyadic shift clusters $\mathcal{C}_s(e, M) = \{n \in \mathcal{S}(2^e M) : v_2(n) = e + s\}$ of exact cardinality $1$; (2) a doubly exponential second-moment and Paley--Zygmund selection of an exponent $e \in [X, 2X]$ ($X = 2^{2^N}$) securing at least $k$ singleton shift clusters while bounding the total fiber size, every squareful part $\mathrm{sf}(M y)$ across all solutions $n = 2^{e+s} M y \in \mathcal{S}(2^e M)$, and assigning each nonempty shift cluster a distinct large private prime $z_s \mid (e + s + 1)$ free of square divisibility across all nearby shifts; (3) a universal Fermat-exponent squareful obstruction asserting that for every integer $m \ge 1$ and all odd positive integers $A, B$, the relation $2^{m+1} B\,\tau(A) = (2^m + 1) A\,\tau(B)$ forces $2^m < \mathrm{sf}(A)^4$; and (4) an inductive zero-parasite Fermat-exponent cluster-deletion operator $c \mapsto (z_s^{2^m - 1}/2^m)\,c$, which annihilates one entire shift cluster per step while multiplying every surviving solution by $z_s^{2^m - 1}$ and introducing no parasitic solutions. As an explicit illustration of the method, we also exhibit concrete positive integers $c$ with $f(c) = 8, 9, 10, 11$. All main theorems have been formally verified end-to-end in Lean 4 using only the standard foundational axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+\subsection{The problem and main theorems}
+
+Let $\tau(n) = \sum_{d \mid n} 1$ denote the number of positive divisors of a positive integer $n$. A positive integer $n$ is called a \emph{tau number} or \emph{refactorable number} (OEIS A033950 \cite{OEISA033950}; see Spiro \cite{Spiro1985}, Kennedy and Cooper \cite{KennedyCooper1990}, Colton \cite{Colton1999}, and Zelinsky \cite{Zelinsky2002}) if $\tau(n)$ divides $n$. To each refactorable number $n$ one associates its integer divisor quotient $c = n/\tau(n)$ (listed in order of $n$ in OEIS A036762, due to Labos Elemer \cite{Elemer1998}). Given any positive integer $c$, the corresponding fiber is
+\[
+\mathcal{S}(c) \;=\; \{n \in \mathbb{Z}_{\ge 1} : n = c\,\tau(n)\}, \qquad f(c) \;=\; |\mathcal{S}(c)|.
+\]
+Equivalently, writing $n = c x$ with $x \in \mathbb{Z}_{\ge 1}$, elements of $\mathcal{S}(c)$ are in bijection with positive-integer fixed points of the dilated divisor map $x \mapsto \tau(c x)$. Because $\tau(n) \le 2\sqrt{n}$ for every $n \ge 1$, every $n \in \mathcal{S}(c)$ satisfies $n \le 4 c^2$; thus $\mathcal{S}(c)$ is finite for every $c \ge 1$, and $f(c)$ is a well-defined nonnegative integer.
+
+The multiplicity sequence $(f(c))_{c \ge 1}$ was entered into the On-Line Encyclopedia of Integer Sequences by David W. Wilson on December 11, 1999 as OEIS A051521 \cite{Wilson1999}, alongside its companion least-inverse sequence
+\[
+g(k) \;=\; \min\{c \in \mathbb{Z}_{\ge 1} : f(c) = k\},
+\]
+recorded as OEIS A051522 \cite{Wilson1999}. Whereas small multiplicities $k \in \{0, 1, 2, 3\}$ appear already for $c \le 18$ (namely $f(18) = 0$, $f(4) = 1$, $f(1) = 2$, $f(3) = 3$), higher multiplicities are extraordinarily sparse: $g(4) = 11264$, $g(5) = 64000$, $g(6) = 82944$, and Donovan Johnson established on September 29, 2012 \cite{Johnson2012} that $g(7) = 27599616$ is the unique positive integer below $4 \times 10^7$ with $f(c) = 7$. No term $g(k)$ with $k \ge 8$ was previously recorded in OEIS A051522. On March 26, 2024, Lingling Tong \cite{Tong2024} posed the problem of determining whether every nonnegative integer $k$ occurs in OEIS A051521; that is, whether for every $k \in \mathbb{Z}_{\ge 0}$ there exists $c \in \mathbb{Z}_{\ge 1}$ with $f(c) = k$.
+
+Our main result settles this problem unconditionally in the affirmative, establishing infinite multiplicity for every fiber size $k \ge 0$.
+
+\begin{theorem}[{Infinitely many fibers of every exact size; formalized as \leandecl{Mathoverflow467751.\allowbreak infinite\_\allowbreak solutions\_\allowbreak ncard\_\allowbreak eq}}]\label{thm:infinite}
+For every integer $k \ge 0$, the set
+\[
+\{c \in \mathbb{Z}_{\ge 1} : |\mathcal{S}(c)| = k\}
+\]
+is infinite.
+\end{theorem}
+
+\begin{corollary}[{Affirmative resolution of Tong's problem \cite{Tong2024} and totality of OEIS A051522 \cite{Wilson1999}; formalized as \leandecl{Mathoverflow467751.\allowbreak mathoverflow\_\allowbreak 467751}}]\label{cor:main}
+For every integer $k \ge 0$, there exists an integer $c \ge 1$ such that $|\mathcal{S}(c)| = k$. In particular, the range of OEIS A051521 equals $\mathbb{Z}_{\ge 0}$, and OEIS A051522 is well-defined at every nonnegative integer $k$.
+\end{corollary}
+
+A key algebraic mechanism underlying Theorem~\ref{thm:infinite} is an unconditional, completely uniform obstruction to odd solutions of the Fermat-ratio divisor equation $\frac{B}{\tau(B)} / \frac{A}{\tau(A)} = \frac{2^m + 1}{2^{m+1}}$. For any integer $n \ge 1$, define the \emph{squareful part} of $n$ by
+\[
+\mathrm{sf}(n) \;=\; \prod_{\substack{p \mid n \\ v_p(n) \ge 2}} p^{v_p(n)},
+\]
+with $\mathrm{sf}(0) = 1$ (formalized as \leandecl{Mathoverflow467751.\allowbreak squarefulPart}). Thus every $n \ge 1$ factors uniquely as $n = \mathrm{sf}(n)\,\mathrm{sqf}(n)$ with $\gcd(\mathrm{sf}(n), \mathrm{sqf}(n)) = 1$, $\mathrm{sqf}(n)$ squarefree, and $v_p(\mathrm{sf}(n)) \ge 2$ for every prime $p \mid \mathrm{sf}(n)$.
+
+\begin{theorem}[{Universal Fermat-exponent squareful bound; \leandecl{Mathoverflow467751.\allowbreak two\_\allowbreak pow\_\allowbreak lt\_\allowbreak squarefulPart\_\allowbreak pow\_\allowbreak four}}]\label{thm:fermat-sf}
+Let $m \ge 1$ be an integer, and let $A, B \ge 1$ be odd integers satisfying
+\[
+2^{m+1}\,B\,\tau(A) \;=\; (2^m + 1)\,A\,\tau(B).
+\]
+Then
+\[
+2^m \;<\; \mathrm{sf}(A)^4.
+\]
+In particular, if $A$ is an odd squarefree integer, then no odd integer $B \ge 1$ and no integer $m \ge 1$ satisfy $2^{m+1} B\,\tau(A) = (2^m + 1) A\,\tau(B)$.
+\end{theorem}
+
+The restriction to $m \ge 1$ and the role of the squareful part in Theorem~\ref{thm:fermat-sf} are genuinely essential. At $m = 1$, the ratio $(2^m + 1)/2^{m+1} = 3/4$ \emph{is} attained by non-squarefree odd pairs: taking $A = 5^4 = 625$ and $B = 3^2 \cdot 5^3 = 1125$ gives $\tau(A) = 5$, $\tau(B) = 3 \cdot 4 = 12$, and
+\[
+\frac{B/\tau(B)}{A/\tau(A)} \;=\; \frac{1125/12}{625/5} \;=\; \frac{375/4}{125} \;=\; \frac{3}{4},
+\]
+consistent with Theorem~\ref{thm:fermat-sf} since $2^1 = 2 < 625^4 = \mathrm{sf}(A)^4$. Passing from the naive half-step exponent $m = 1$ (factor $z/2$) to general Fermat exponents $2^m - 1$ (factor $z^{2^m - 1}/2^m$) with $2^m \ge \mathrm{sf}(A)^4$ eliminates all such odd ratio coincidences uniformly across every surviving cluster.
+
+\subsection{Related work and structural comparison}
+
+Spiro \cite[Theorem 1]{Spiro1985} initiated the analytic study of refactorable numbers in 1985, proving that
+\[
+|\{n \le x : \tau(n) \mid n\}| \;=\; \frac{x}{\sqrt{\log x}}\,(\log\log x)^{-1 + o(1)} \qquad (x \to \infty).
+\]
+Kennedy and Cooper \cite{KennedyCooper1990} independently observed that the refactorable numbers have natural density zero, Colton \cite{Colton1999} rediscovered them under the name \emph{refactorable numbers} and studied their arithmetic structure and congruences, and Zelinsky \cite{Zelinsky2002} established sharp structural constraints on consecutive refactorable numbers and arithmetic progressions.
+
+For the fiber-counting function $f(c) = |\mathcal{S}(c)|$, two structural observations were known prior to the present work:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For $k = 0$, Jianing Song observed on November 25, 2018 \cite{Wilson1999} that $f(9p) = 0$ for every prime $p$ (as well as $f(81p) = 0$), giving infinitely many positive integers outside the range of $n \mapsto n/\tau(n)$. We reproduce and formalize the case $c = 9p$ ($p \ge 11$ prime) in Proposition~\ref{prop:empty}.
+\item In the problem statement of MathOverflow Question 467751, Lingling Tong \cite{Tong2024} noted that once a positive integer $k \ge 1$ appears in OEIS A051521, it automatically appears infinitely often. Indeed, if $f(c_0) = k$ with $k \ge 1$ and $p$ is a prime larger than every divisor and shifted-exponent combination bounded by $4 c_0^2$ (for instance $p > 16 c_0^2$), one may adjoin controlled prime-power factors of the shape $p^{p-1}$ (for which $p^{p-1}/\tau(p^{p-1}) = p^{p-2}$) to build infinitely many $c$ with $f(c) = k$ directly from a single witness $c_0$. Our proof of Theorem~\ref{thm:infinite} directly yields arbitrarily large witnesses $c > C_0$ for every $k \ge 1$ without requiring a separate lifting pass, while Tong's observation provides an elementary explanation for the transition from existence to infinitude whenever $k \ge 1$.
+\end{enumerate}
+
+Conceptually, Corollary~\ref{cor:main} stands in analogy with Sierpi\'nski's conjecture on Euler's totient function $\varphi$ (posed by Sierpi\'nski and studied by Schinzel \cite{Schinzel1956} in 1956) asserting that for every integer $k \ge 2$ there exists $m \ge 1$ with $|\{x \ge 1 : \varphi(x) = m\}| = k$, which was proved unconditionally by Ford \cite{Ford1999} in 1999 building on his deep analysis of the distribution of totients \cite{Ford1998}. Despite the superficial resemblance, the multiplicative equation $n = c\,\tau(n)$ behaves very differently from $\varphi(x) = m$: here $\tau(n)$ grows subpolynomially rather than linearly, and writing $n = \prod_p p^{e_p + b_p}$ for $c = \prod_p p^{e_p}$ transforms $n = c\,\tau(n)$ into the self-referential factorization identity
+\[
+\prod_p p^{b_p} \;=\; \prod_p (e_p + b_p + 1),
+\]
+in which the exponents $e_p$ of $c$ interact additively with the unknown increments $b_p \ge 0$ while the left-hand side interacts multiplicatively. In particular, an isolated factor $q^{q-2}$ in $c$ is bistable: choosing $b_q = 1$ gives $(q - 2 + 1 + 1)/q^1 = 1$ (neutral absorption), whereas choosing $b_q = 0$ injects the entire factor $q - 1$ into the right-hand side at multiplicative cost $1$. Moreover, because the average order of $f(2^e M)$ for $e \in [X, 2X]$ can be elevated to any prescribed constant multiple of $k$ using $t = 20 k$ bistable primes $q_i$, one faces the \emph{overshoot} problem: producing $f(2^e M) \ge k$ is only half the battle, as one must then pare $f(c)$ down to \emph{exactly} $k$ without triggering a single secondary fixed point.
+
+\subsection{Architecture of the proof}
+
+Fix $k \ge 1$ and set $t = 20 k$ and $L_0 = 20000\,t$. Our construction proceeds in four stages.
+
+\textbf{Stage 1: Shifted-odd-squarefree good prime tuples (Section~\ref{sec:selberg}).} Combining Dirichlet's lower bound for $\sum_{q \equiv r_0 \pmod D} (\log q)\,q^{-x}$ as $x \to 1^+$ \cite{Dirichlet1837} with a self-contained dyadic Selberg $\lambda^2$ upper-bound sieve \cite{HalberstamRichert1974,Selberg1947} (following Selberg \cite{Selberg1947} and the shifted-prime framework of Mirsky \cite{Mirsky1949}), we prove in Proposition~\ref{prop:good-prime} that for every modulus $D \ge 1$ divisible by all primes $p \le L_0$ and every $r_0$ coprime to $D$, there exist arbitrarily large primes $q \equiv r_0 \pmod D$ such that $q - 1$ is neither divisible by $p^2$ for any prime $p \nmid D$, nor carries a large reciprocal prime sum:
+\[
+\sum_{\substack{p \mid (q - 1) \\ p \nmid D}} \frac{1}{p} \;\le\; \frac{1}{100\,t}.
+\]
+By choosing $D = 2^{a_i + 1} \prod_{p \in S_i} p$ and enforcing $r_0 \equiv 2^{a_i} + 1 \pmod{2^{a_i + 1}}$ alongside $r_0 \equiv 2 \pmod p$ for every odd prime $p \in S_i$ (which covers all odd primes $p \le L_0$, all earlier $q_j$, and all prime divisors of earlier $U_j$), we inductively construct a tuple $(q_i, a_i, U_i)_{i=1}^t$ of primes $q_1 < \dots < q_t$ satisfying:
+\begin{itemize}[leftmargin=1.8em]
+\item $q_i - 1 = 2^{a_i} U_i$ with $U_i$ odd, squarefree, and free of prime factors $\le L_0$;
+\item $\gcd(U_i, U_j) = 1$ and $q_i \nmid U_j$ for all $i \ne j$;
+\item superincreasing weights $a_i > \sum_{j < i} (a_j + \omega(U_j))$ with $a_i \ge 3$ and $q_i > 2^{a_i} + 3$;
+\item small reciprocal prime sum $\sum_{p \mid U_i} p^{-1} \le (100 t)^{-1}$.
+\end{itemize}
+
+\textbf{Stage 2: Exact singleton shift-cluster rigidity (Section~\ref{subsec:singleton}).} Define the odd anchor and forbidden-prime product
+\[
+M \;=\; \prod_{i=1}^t q_i^{q_i - 2}, \qquad P_{\mathrm{forb}} \;=\; 6 \prod_{i=1}^t q_i \prod_{i=1}^t U_i.
+\]
+Decompose $\mathcal{S}(2^e M) = \bigsqcup_{s \ge 0} \mathcal{C}_s(e, M)$, where $\mathcal{C}_s(e, M) = \{n \in \mathcal{S}(2^e M) : v_2(n) = e + s\}$. Writing $n = 2^{e+s} M y$ with $y$ odd reduces membership in $\mathcal{C}_s(e, M)$ to $2^s y = (e + s + 1)\,\tau(M y)$. For each index $j \in \{1, \dots, t\}$ and every squarefree integer $u$ with $\gcd(u, P_{\mathrm{forb}}) = 1$ satisfying the shift-matching relation
+\[
+u \;=\; e + s + 1, \qquad s \;=\; a_j + \omega(U_j) + \omega(u),
+\]
+the canonical choice $y_0 = \bigl(\prod_{i \ne j} q_i\bigr) U_j u$ satisfies $\tau(M y_0) = \bigl(\prod_{i \ne j} q_i\bigr) (2^{a_j} U_j) \cdot 2^{\omega(U_j)} \cdot 2^{\omega(u)} = 2^s y_0 / u$, so $n_0 = 2^{e+s} M y_0 \in \mathcal{C}_s(e, M)$. Crucially, Proposition~\ref{prop:singleton} proves that $\mathcal{C}_s(e, M) = \{n_0\}$ has \emph{exact} cardinality $1$: any competing odd solution $y = \bigl(\prod_i q_i^{b_i}\bigr) w$ in the same shift cluster $s$ cannot have $b_i \ge 2$ or $v_p(w) \ge 2$ (as $q_i^{b_i}/(q_i - 1 + b_i)$ and $p^{e_p}/(e_p + 1)$ create an uncompensated excess over $u = e + s + 1$); hence $b_i \in \{0, 1\}$ and $w$ is squarefree, whence $w = u \prod_{i \in B} U_i$ for the active drop set $B = \{i : b_i = 0\}$, and comparing $2$-adic valuations yields $\sum_{i \in B} (a_i + \omega(U_i)) = a_j + \omega(U_j)$. By the superincreasing weight inequality, $B = \{j\}$ uniquely, forcing $y = y_0$.
+
+\textbf{Stage 3: Zero-parasite Fermat-exponent cluster deletion (Section~\ref{subsec:deletion}).} Suppose $e$ has been chosen so that $|\mathcal{S}(2^e M)| \le R_0$, every shift $s$ with $\mathcal{C}_s(e, M) \ne \emptyset$ lies in $[0, S_{\max}]$ and carries a large prime divisor $z_s \ge Z$ of $e + s + 1$, every solution $2^s y = (e + s + 1)\,\tau(M y)$ satisfies $\mathrm{sf}(M y)^4 \le 2^m$, no integer in $[e - R_0 m, e + S_{\max} + 1]$ is divisible by $z^2$ for any prime $z \ge Z$, and at least $k$ shifts have $|\mathcal{C}_s(e, M)| = 1$. Provided $Z$ vastly exceeds $M$, $2^{2m+4}$, and $R_0 m + S_{\max}$, the primes $z_s$ are automatically pairwise distinct and act as cluster-private tags: $z_s \mid n \iff n \in \mathcal{C}_s(e, M)$ for $n \in \mathcal{S}(2^e M)$. For any subset $I$ of active shifts, define
+\[
+c_I \;=\; 2^{e - |I| m}\,M \prod_{s \in I} z_s^{2^m - 1}.
+\]
+Proposition~\ref{prop:deletion} proves by induction on $I$ that
+\[
+\mathcal{S}(c_I) \;=\; \Bigl\{\Bigl(\prod_{s \in I} z_s^{2^m - 1}\Bigr) n \;:\; n \in \mathcal{S}(2^e M),\; v_2(n) - e \notin I\Bigr\}.
+\]
+When adjoining a new shift $s_0$ with private prime $z = z_{s_0}$, any $N = z^{2^m - 1 + j} W \in \mathcal{S}(c_{I \cup \{s_0\}})$ satisfies $2^m z^j W = (2^m + j)\,c_I\,\tau(W)$. For $j = 0$, this forces $W \in \mathcal{S}(c_I)$ with $z \nmid W$, keeping precisely the clusters outside $I \cup \{s_0\}$. For $j \ge 1$, factoring $W = 2^{e - (|I|+1)m + \sigma} \bigl(\prod_{s \in I} z_s^{2^m - 1 + j_s}\bigr) M y$ shows that all $z^j$ and $z_s^{j_s}$ must divide the shifted exponent $U = e - (|I|+1)m + \sigma + 1 \in [e - R_0 m, e + S_{\max} + 1]$. Squarefree control for primes $\ge Z$ collapses $j$ to $1$ and every $j_s$ to $0$, while proximity forces $U = e + s_0 + 1$. Comparing the collapsed $j = 1$ equation $2^{m + s_0} z y = (e + s_0 + 1)(2^m + 1)\,\tau(M y)$ with an original cluster witness $2^{s_0} y_0 = (e + s_0 + 1)\,\tau(M y_0)$ (where $y_0 = z \bar{y}$ with $z \nmid \bar{y}$ since $z^2 \nmid (e + s_0 + 1)$) yields the exact odd Fermat-ratio equation
+\[
+2^{m+1}\,(M y)\,\tau(M \bar{y}) \;=\; (2^m + 1)\,(M \bar{y})\,\tau(M y).
+\]
+By Theorem~\ref{thm:fermat-sf}, $2^m < \mathrm{sf}(M \bar{y})^4 = \mathrm{sf}(M y_0)^4 \le 2^m$, a contradiction. Deleting every active shift except $k$ chosen singleton shifts leaves $|\mathcal{S}(c_I)| = k$ exactly.
+
+\textbf{Stage 4: Doubly exponential Paley--Zygmund selection (Section~\ref{sec:moments}).} Fix a sufficiently large integer $N$ and work on the doubly exponential window $e \in [X, 2X]$ with $X = 2^{2^N}$, $K = 2^N$, $R_0 = K$, $B_0 = D_0 = N$, $H_0 = 2^{4N}$, $m = 4\bigl(M + N \sum_i q_i + 4 N + 2\bigr)$, and intermediate private-prime threshold $Z = 2^{2^{N/2}}$. Let $g(e)$ count pairs $(j, u)$ generating singleton clusters at $e$. Because each $q_i > L_0$ and $\sum_{p \mid U_i} p^{-1} \le (100 t)^{-1}$, at least $X/5$ integers $u \in (X + S_{\mathrm{off}}, 2X]$ are squarefree and coprime to $P_{\mathrm{forb}}$ (Lemma~\ref{lem:sqf-density}), giving $\sum_{e \in [X, 2X]} g(e) \ge t X / 5 = 4 k X$, while the second moment satisfies $\sum_{e \in [X, 2X]} g(e)^2 \le 82 t^2 N X$ because $\sum_{u \le 2X} \omega(u) \le 40 N X$ (Lemma~\ref{lem:omega-moment}). By the Cauchy--Schwarz (Paley--Zygmund) inequality, the set $\mathcal{G} = \{e \in [X, 2X] : g(e) \ge k\}$ has cardinality $|\mathcal{G}| \ge X / (100000 N)$. On the other hand, our uniform first-moment and tail injection (Proposition~\ref{prop:first-moment}), using the convergence of $\sum_{w\text{ odd squareful}} \tau(w)\,w^{-3/4}$ (Lemma~\ref{lem:sf-series}), together with an elementary divisor-sum bound for smooth shifted exponents, shows that each of the four failure sets $\mathcal{B}_1$ (more than $R_0 = 2^N$ solutions), $\mathcal{B}_2$ (large $q_i$-exponent $b_i > N$, large odd squareful part $w_2 > 2^{4N}$, or large dyadic excess $s - v_2(\tau(M y)) > N$), $\mathcal{B}_3$ (square divisibility by a prime $z \ge Z$ in the pruning window), and $\mathcal{B}_4$ (a solution outside $\mathcal{B}_2$ whose $e + s + 1$ is $(Z - 1)$-smooth) has cardinality strictly less than $X / (500000 N)$:
+\begin{itemize}[leftmargin=1.8em]
+\item $|\mathcal{B}_1| \le C_1 X / 2^N < X / (500000 N)$;
+\item $|\mathcal{B}_2| \le C_1 X / 2^N < X / (500000 N)$ (using $2^{-N}$ and $(2^{4N})^{-1/4} = 2^{-N}$ tails);
+\item $|\mathcal{B}_3| \le (4 X / (Z - 1) + \sqrt{3 X}) W_{\mathrm{len}} < X / (500000 N)$ (since $W_{\mathrm{len}} \asymp N \cdot 2^N \ll 2^{2^{N/2}} = Z$);
+\item $|\mathcal{B}_4| \le (S_{\max} + 2) \cdot 6 K X / 2^{2^{\lfloor N/4 \rfloor}} < X / (500000 N)$ (since outside $\mathcal{B}_2$ one has $w_1 \ge X / Z \ge 2^{2^{N - 1}}$, so $(Z - 1)$-smoothness of $e + s + 1$ forces $\omega(e + s + 1) \ge 2^{\lfloor N/4 \rfloor}$ and $\tau(e + s + 1) \ge 2^{2^{\lfloor N/4 \rfloor}}$).
+\end{itemize}
+
+Hence $\mathcal{G} \setminus (\mathcal{B}_1 \cup \mathcal{B}_2 \cup \mathcal{B}_3 \cup \mathcal{B}_4)$ is nonempty. Choosing any $e$ in this difference and applying Proposition~\ref{prop:deletion} yields $c \ge 2^{e - R_0 m} > C_0$ with $|\mathcal{S}(c)| = k$.
+
+
+
+\section{Basic Properties and the Empty-Fiber Case $k = 0$}\label{sec:basic}
+
+\subsection{Finiteness and squareful-squarefree decomposition}
+
+\begin{proposition}[{Finiteness of fibers; formalized as \leandecl{Mathoverflow467751.\allowbreak finite\_\allowbreak solutions}}]\label{prop:finite}
+For every integer $n \ge 1$, one has $\tau(n) \le 2\sqrt{n}$. Consequently, for every integer $c \ge 1$, every $n \in \mathcal{S}(c)$ satisfies $n \le 4 c^2$, and $\mathcal{S}(c)$ is finite.
+\end{proposition}
+
+\begin{proof}
+Partition the positive divisors $d$ of $n$ according to whether $d \le \lfloor\sqrt{n}\rfloor$ or $d > \lfloor\sqrt{n}\rfloor$. The first subset injects into $\{1, \dots, \lfloor\sqrt{n}\rfloor\}$ by inclusion. The map $d \mapsto n/d$ is injective on the second subset and takes values in $\{1, \dots, \lfloor\sqrt{n}\rfloor\}$, because $d > \lfloor\sqrt{n}\rfloor$ implies $d \ge \lfloor\sqrt{n}\rfloor + 1$, and if $n/d \ge \lfloor\sqrt{n}\rfloor + 1$ then $n = d(n/d) \ge (\lfloor\sqrt{n}\rfloor + 1)^2 > n$, impossible. Hence $\tau(n) \le 2\lfloor\sqrt{n}\rfloor$. If $n \in \mathcal{S}(c)$, then $n = c\,\tau(n) \le 2 c \lfloor\sqrt{n}\rfloor$, so $n^2 \le 4 c^2 \lfloor\sqrt{n}\rfloor^2 \le 4 c^2 n$; dividing by $n \ge 1$ gives $n \le 4 c^2$.
+\end{proof}
+
+We recall the complementary \emph{squarefree part} of $n \ge 1$,
+\[
+\mathrm{sqf}(n) \;=\; \prod_{\substack{p \mid n \\ v_p(n) = 1}} p,
+\]
+with $\mathrm{sqf}(0) = 1$. From unique prime factorization one obtains immediately:
+
+\begin{lemma}[{Properties of $\mathrm{sf}(n)$}]\label{lem:sf}
+For all positive integers $n, a, b$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $n = \mathrm{sf}(n)\,\mathrm{sqf}(n)$ with $\gcd(\mathrm{sf}(n), \mathrm{sqf}(n)) = 1$, $\mathrm{sqf}(n)$ squarefree, and $\tau(\mathrm{sqf}(n)) = 2^{\omega(\mathrm{sqf}(n))}$.
+\item Every prime $p$ dividing $\mathrm{sf}(n)$ satisfies $p^2 \mid \mathrm{sf}(n)$ (that is, $\mathrm{sf}(n)$ is squareful), and $\mathrm{sf}(n) = 1$ whenever $n$ is squarefree.
+\item If $\gcd(a, b) = 1$, then $\mathrm{sf}(a b) = \mathrm{sf}(a)\,\mathrm{sf}(b)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Grouping prime-power factors $p^{v_p(n)}$ ($p \mid n$) according to $v_p(n) \ge 2$ versus $v_p(n) = 1$ yields (1) and (2), using multiplicativity of $\tau$ and $\tau(p) = 2$ on the squarefree part. For (3), the prime factors of $ab$ form the disjoint union of those of $a$ and those of $b$, with $v_p(ab) = v_p(a)$ on the former and $v_p(ab) = v_p(b)$ on the latter.
+\end{proof}
+
+\subsection{Empty fibers ($k = 0$)}
+
+Following Jianing Song's argument \cite{Wilson1999}, we verify that $\mathcal{S}(9p) = \emptyset$ for every prime $p \ge 11$.
+
+\begin{proposition}[{Song \cite{Wilson1999}}]\label{prop:empty}
+For every prime $p \ge 11$, one has $\mathcal{S}(9p) = \emptyset$. Consequently, $\{c \in \mathbb{Z}_{\ge 1} : |\mathcal{S}(c)| = 0\}$ is infinite.
+\end{proposition}
+
+\begin{proof}
+Suppose $n \in \mathcal{S}(9p)$, so $n > 0$ and $n = 9 p\,\tau(n)$. Write $n = p^{a+1} \cdot 3^{b+2} \cdot y$ with $a, b \ge 0$ and $\gcd(y, 3p) = 1$. Multiplicativity of $\tau$ gives
+\[
+p^a \cdot 3^b \cdot y \;=\; (a + 2)(b + 3)\,\tau(y).
+\]
+Using $\tau(y) \le y$ and $3^b \le (b + 3) \cdot 3^b$, consider first $a \ge 1$. Since $b + 3 \le 3 \cdot 3^b$ for all $b \ge 0$ and $3(a + 2) < 11^a \le p^a$ for all $a \ge 1$ (by induction on $a$), we obtain $(a + 2)(b + 3)\,\tau(y) \le 3(a + 2) \cdot 3^b y < p^a \cdot 3^b y$, a contradiction. Thus $a = 0$, leaving $3^b y = 2(b + 3)\,\tau(y)$.
+
+If $b \ge 3$, then $2(b + 3) < 3^b$ (at $b = 3$ this is $12 < 27$, and multiplying by $3$ preserves the strict inequality), contradicting $\tau(y) \le y$. Thus $b \in \{0, 1, 2\}$:
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Case $b = 0$:} $y = 6\,\tau(y)$. Since $3 \mid 6$, we have $3 \mid y$, contradicting $\gcd(y, 3) = 1$.
+\item \emph{Case $b = 1$:} $3 y = 8\,\tau(y)$. As $\gcd(8, 3) = 1$, we have $8 \mid y$; write $y = 2^{3+r} z$ with $r \ge 0$ and $z$ odd. Then $3 \cdot 2^r z = (r + 4)\,\tau(z)$. If $r \ge 1$, then $r + 4 < 3 \cdot 2^r$ (at $r = 1$ this is $5 < 6$), contradicting $\tau(z) \le z$. If $r = 0$, then $3 z = 4\,\tau(z)$, forcing $4 \mid z$, contradicting that $z$ is odd.
+\item \emph{Case $b = 2$:} $9 y = 10\,\tau(y)$. Since $\gcd(2, 9) = \gcd(5, 9) = 1$, both $2$ and $5$ divide $y$; write $y = 2^{1+r_1} 5^{1+r_2} z$ with $r_1, r_2 \ge 0$ and $\gcd(z, 10) = 1$. Then $9 \cdot 2^{r_1} 5^{r_2} z = (r_1 + 2)(r_2 + 2)\,\tau(z)$. For all $r_1, r_2 \ge 0$ one has $r_1 + 2 \le 3 \cdot 2^{r_1}$ and $r_2 + 2 < 3 \cdot 5^{r_2}$ (at $r_2 = 0$ this is $2 < 3$), so $(r_1 + 2)(r_2 + 2)\,\tau(z) < 9 \cdot 2^{r_1} 5^{r_2} z$, a contradiction.
+\end{itemize}
+
+In every case we reach a contradiction, so $\mathcal{S}(9p) = \emptyset$. By Euclid's infinitude of primes, infinitely many primes satisfy $p \ge 11$, and the map $p \mapsto 9p$ is injective.
+\end{proof}
+
+
+
+\section{The Universal Fermat-Exponent Squareful Obstruction}\label{sec:fermat}
+
+In this section we prove Theorem~\ref{thm:fermat-sf}. For an odd prime $p$ and an integer $e \ge 0$, define the local ratio
+\[
+g_p(e) \;=\; \frac{p^e}{e + 1} \;\in\; \mathbb{Q}_{> 0}.
+\]
+
+\begin{lemma}[{Pointwise local growth dominance}]\label{lem:local-growth}
+Let $p \ge 3$ be a prime and let $0 \le a < b$ be integers. Define
+\[
+\kappa_p \;=\; \begin{cases} 3/2 & \text{if } p = 3, \\ 1 & \text{if } p \ge 5, \end{cases} \qquad \sigma(a) \;=\; \begin{cases} a + 1 & \text{if } a \ge 2, \\ 1 & \text{if } a \in \{0, 1\}. \end{cases}
+\]
+Then
+\[
+b + 1 \;\le\; \kappa_p\,\sigma(a)\,\frac{g_p(b)}{g_p(a)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Write $b = a + d$ with $d \ge 1$. Since $g_p(b)/g_p(a) = p^d (a + 1)/(a + d + 1)$, multiplying by $a + d + 1 > 0$ transforms the desired inequality into $(a + d + 1)^2 \le \kappa_p\,\sigma(a)\,(a + 1)\,p^d$.
+
+First record four elementary inductions for all $d \ge 1$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $(d + 1)^2 \le 5^d$: at $d = 1$ this is $4 \le 5$, and $(d + 2)^2 \le 5(d + 1)^2$ for $d \ge 1$.
+\item $(d + 2)^2 \le 2 \cdot 5^d$: at $d = 1$ this is $9 \le 10$, and $(d + 3)^2 \le 5(d + 2)^2$ for $d \ge 1$.
+\item $2(d + 1)^2 \le 3^{d+1}$: at $d = 1$ this is $8 \le 9$, at $d = 2$ this is $18 \le 27$, and for $d \ge 2$ one has $(d + 2)^2 \le 3(d + 1)^2$ because $2 d^2 + 2 d - 1 > 0$.
+\item $(d + 2)^2 \le 3^{d+1}$: at $d = 1$ this is $9 \le 9$, and $(d + 3)^2 \le 3(d + 2)^2$ for $d \ge 1$.
+\end{enumerate}
+
+Now split by $p$ and $a$:
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{If $p = 3$:} then $\kappa_3 = 3/2$. For $a = 0$, we need $2(d + 1)^2 \le 3^{d+1}$, which is (3). For $a = 1$, we have $\sigma(1)(1 + 1) = 2$ and need $(d + 2)^2 \le 3^{d+1}$, which is (4). For $a \ge 2$, $\sigma(a)(a + 1) = (a + 1)^2$; since $a + d + 1 \le (a + 1)(d + 1)$ (as $a d \ge 1$), multiplying (3) by $(a + 1)^2$ gives $2(a + d + 1)^2 \le 2(a + 1)^2 (d + 1)^2 \le 3^{d+1}(a + 1)^2$.
+\item \emph{If $p \ge 5$:} then $\kappa_p = 1$ and $p^d \ge 5^d$. For $a = 0$, we need $(d + 1)^2 \le p^d$, immediate from (1). For $a = 1$, we need $(d + 2)^2 \le 2 p^d$, immediate from (2). For $a \ge 2$, combining $a + d + 1 \le (a + 1)(d + 1)$ with (1) gives $(a + d + 1)^2 \le (a + 1)^2 (d + 1)^2 \le (a + 1)^2 p^d$.
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:fermat-sf}]
+Let $m \ge 1$ and let $A, B \ge 1$ be odd integers with $2^{m+1} B\,\tau(A) = (2^m + 1) A\,\tau(B)$. Let $\mathcal{F}$ be the finite set of prime factors of $A B$; every $p \in \mathcal{F}$ is prime and satisfies $p \ge 3$. Write $a_p = v_p(A)$ and $b_p = v_p(B)$, and partition $\mathcal{F}$ into
+\[
+\mathcal{F}_+ = \{p \in \mathcal{F} : a_p < b_p\}, \qquad \mathcal{F}_- = \{p \in \mathcal{F} : b_p < a_p\}, \qquad \mathcal{F}_0 = \{p \in \mathcal{F} : a_p = b_p\}.
+\]
+Set
+\[
+S \;=\; \mathrm{sf}(A) \;=\; \prod_{\substack{p \in \mathcal{F} \\ a_p \ge 2}} p^{a_p}, \qquad T \;=\; \prod_{\substack{p \in \mathcal{F} \\ a_p \ge 2}} (a_p + 1), \qquad Q \;=\; \prod_{\substack{p \in \mathcal{F} \\ a_p = 1,\, b_p = 0}} p.
+\]
+Since $a_p + 1 \le 3^{a_p} \le p^{a_p}$ for every $p \in \mathcal{F}$, we have $T \le S$.
+
+\emph{Step 1 (Global ratio comparison).} Over $\mathbb{Q}$, the hypothesis reads
+\[
+\prod_{p \in \mathcal{F}} \frac{g_p(b_p)}{g_p(a_p)} \;=\; \frac{B/\tau(B)}{A/\tau(A)} \;=\; \frac{2^m + 1}{2^{m+1}} \;<\; 1,
+\]
+since $m \ge 1$ implies $2^m + 1 < 2^m + 2^m = 2^{m+1}$. The factors with $p \in \mathcal{F}_0$ equal $1$, so
+\[
+\prod_{p \in \mathcal{F}_+} \frac{g_p(b_p)}{g_p(a_p)} \;<\; \prod_{p \in \mathcal{F}_-} \frac{g_p(a_p)}{g_p(b_p)}.
+\]
+
+\emph{Step 2 (Bounding the $\mathcal{F}_-$ product via squareful divisibility).} Split $\mathcal{F}_-$ into $\{p \in \mathcal{F}_- : a_p \ge 2\}$ and $\{p \in \mathcal{F}_- : a_p < 2\} = \{p \in \mathcal{F} : a_p = 1,\, b_p = 0\}$. For $p \in \mathcal{F}_-$ with $a_p \ge 2$, we have
+\[
+\frac{g_p(a_p)}{g_p(b_p)} \;=\; p^{a_p - b_p}\,\frac{b_p + 1}{a_p + 1} \;\le\; p^{a_p},
+\]
+so the product over $a_p \ge 2$ is at most $S$. For $p \in \mathcal{F}$ with $a_p = 1$ and $b_p = 0$, we have $g_p(1)/g_p(0) = p/2 \le p$, so the product over $a_p < 2$ is at most $Q$. Crucially, every such prime $p$ satisfies $p \mid A$ and $p \nmid 2^{m+1} B$, so $p \mid (2^m + 1) A\,\tau(B) = 2^{m+1} B\,\tau(A)$ forces $p \mid \tau(A)$. Since
+\[
+\tau(A) \;=\; T \cdot \prod_{\substack{q \in \mathcal{F} \\ a_q \le 1}} (a_q + 1)
+\]
+and every factor in the second product lies in $\{1, 2\}$ whereas $p \ge 3$ is prime, Euclid's lemma gives $p \mid T$. Because the primes in $\{p \in \mathcal{F} : a_p = 1,\, b_p = 0\}$ are distinct, their product $Q$ divides $T$, and hence $Q \le T \le S$. Combining both parts yields
+\[
+\prod_{p \in \mathcal{F}_+} \frac{g_p(b_p)}{g_p(a_p)} \;<\; S Q \;\le\; S^2.
+\]
+
+\emph{Step 3 (Bounding $P_+ = \prod_{p \in \mathcal{F}_+} (b_p + 1)$).} Multiplying Lemma~\ref{lem:local-growth} over $p \in \mathcal{F}_+$ gives
+\[
+P_+ \;=\; \prod_{p \in \mathcal{F}_+} (b_p + 1) \;\le\; \Bigl(\prod_{p \in \mathcal{F}_+} \kappa_p\Bigr)\Bigl(\prod_{p \in \mathcal{F}_+} \sigma(a_p)\Bigr)\Bigl(\prod_{p \in \mathcal{F}_+} \frac{g_p(b_p)}{g_p(a_p)}\Bigr) \;\le\; \frac{3}{2}\,T \prod_{p \in \mathcal{F}_+} \frac{g_p(b_p)}{g_p(a_p)} \;<\; \frac{3}{2}\,S^3,
+\]
+since at most one prime in $\mathcal{F}_+$ equals $3$ and $\prod_{p \in \mathcal{F}_+} \sigma(a_p) = \prod_{p \in \mathcal{F}_+,\, a_p \ge 2} (a_p + 1) \le T \le S$.
+
+\emph{Step 4 (Comparing $2$-adic valuations).} Because $A$, $B$, and $2^m + 1$ (as $m \ge 1$) are all odd, taking $v_2$ in $2^{m+1} B\,\tau(A) = (2^m + 1) A\,\tau(B)$ yields $m + 1 + v_2(\tau(A)) = v_2(\tau(B))$, and therefore
+\[
+2^{m+1} \;=\; \prod_{p \in \mathcal{F}} \frac{2^{v_2(b_p + 1)}}{2^{v_2(a_p + 1)}}.
+\]
+On $\mathcal{F}_+$, each factor satisfies $2^{v_2(b_p + 1)} / 2^{v_2(a_p + 1)} \le 2^{v_2(b_p + 1)} \le b_p + 1$, so the $\mathcal{F}_+$ subproduct is at most $P_+$. On $\mathcal{F} \setminus \mathcal{F}_+ = \{p \in \mathcal{F} : b_p \le a_p\}$, consider any $p$ with $a_p \le 1$: if $(a_p, b_p) \in \{(0, 0), (1, 1)\}$ the factor is $1$, and if $(a_p, b_p) = (1, 0)$ the factor is $2^{v_2(1)}/2^{v_2(2)} = 1/2 \le 1$. For $p \in \mathcal{F} \setminus \mathcal{F}_+$ with $a_p \ge 2$, the factor is at most $2^{v_2(b_p + 1)} \le b_p + 1 \le a_p + 1 \le 3^{a_p} \le p^{a_p}$. Thus the $\mathcal{F} \setminus \mathcal{F}_+$ subproduct is at most $S$, and we obtain
+\[
+2 \cdot 2^m \;=\; 2^{m+1} \;\le\; P_+ S \;<\; \frac{3}{2}\,S^4 \;\le\; 2 S^4,
+\]
+whence $2^m < S^4 = \mathrm{sf}(A)^4$.
+\end{proof}
+
+
+
+\section{Selberg's Sieve, Dirichlet's Theorem, and Good Prime Tuples}\label{sec:selberg}
+
+\subsection{A self-contained dyadic Selberg upper-bound sieve}
+
+To avoid any unformalized sieve constants, we establish Selberg's $\lambda^2$ upper-bound sieve \cite{HalberstamRichert1974,Selberg1947} on dyadic blocks in arithmetic progressions completely from scratch with explicit constants.
+
+\begin{lemma}[{Dyadic Selberg sieve in progressions}]\label{lem:selberg}
+Let $M \ge 1$, $r \ge 0$, and $1 \le z \le Y$ be integers. Set
+\[
+\mathcal{D} \;=\; \{d \in [1, z] : d\text{ is squarefree and }\gcd(d, M) = 1\}, \qquad G \;=\; \sum_{d \in \mathcal{D}} \frac{1}{\varphi(d)}.
+\]
+Then
+\[
+|\{n \in (Y, 2Y] : n\text{ is prime and }n \equiv r \pmod M\}| \;\le\; \frac{Y}{M G} + z^2.
+\]
+\end{lemma}
+
+\begin{proof}
+Clearly $1 \in \mathcal{D}$, so $G \ge 1 > 0$, and $\mathcal{D}$ is divisor-closed. Define Selberg's real weights for $d \in \mathcal{D}$ by
+\[
+\lambda_d \;=\; \frac{\mu(d)\,d}{G} \sum_{\substack{m \in \mathcal{D} \\ d \mid m}} \frac{1}{\varphi(m)},
+\]
+where $\mu(d) = (-1)^{\omega(d)}$ on squarefree integers. Immediately $\lambda_1 = 1$.
+
+\emph{Claim 1 ($|\lambda_d| \le 1$ for every $d \in \mathcal{D}$).} Write $S_d = \sum_{m \in \mathcal{D},\, d \mid m} \varphi(m)^{-1}$. For every divisor $e \mid d$, setting $m = d u$ gives $\gcd(d, u) = 1$, $\varphi(m) = \varphi(d)\varphi(u)$, and an injective map $m \mapsto r' = e u$ into $\{r' \in \mathcal{D} : \gcd(r', d) = e\}$ (since $e u \le d u = m \le z$, $\gcd(e u, d) = e\gcd(u, d/e) = e$, and $e u$ is squarefree and coprime to $M$) with $\varphi(r')^{-1} = \varphi(e)^{-1}\varphi(d)\varphi(m)^{-1}$. Hence $\varphi(e)^{-1}\varphi(d) S_d \le \sum_{r' \in \mathcal{D},\, \gcd(r', d) = e} \varphi(r')^{-1}$. Summing over $e \mid d$ and using the multiplicative identity $\sum_{e \mid d} \varphi(e)^{-1} = \prod_{p \mid d} (1 + (p - 1)^{-1}) = d/\varphi(d)$ yields $d S_d \le \sum_{r' \in \mathcal{D}} \varphi(r')^{-1} = G$, so $|\lambda_d| = d S_d / G \le 1$.
+
+\emph{Claim 2 (Diagonalization).} For every $e \in \mathcal{D}$, interchanging summation gives
+\[
+\sum_{\substack{d \in \mathcal{D} \\ e \mid d}} \frac{\lambda_d}{d} \;=\; \frac{1}{G} \sum_{\substack{m \in \mathcal{D} \\ e \mid m}} \frac{1}{\varphi(m)} \sum_{e \mid d \mid m} \mu(d) \;=\; \frac{1}{G} \sum_{\substack{m \in \mathcal{D} \\ e \mid m}} \frac{\mu(e)}{\varphi(m)} \sum_{u \mid (m/e)} \mu(u) \;=\; \frac{\mu(e)}{G\,\varphi(e)}.
+\]
+Using $d_1 d_2 = \gcd(d_1, d_2)\,\mathrm{lcm}(d_1, d_2)$ and Gauss's identity $\gcd(d_1, d_2) = \sum_{e \mid \gcd(d_1, d_2)} \varphi(e)$, we compute
+\[
+\sum_{d_1, d_2 \in \mathcal{D}} \frac{\lambda_{d_1} \lambda_{d_2}}{\mathrm{lcm}(d_1, d_2)} \;=\; \sum_{e \in \mathcal{D}} \varphi(e) \Bigl(\sum_{\substack{d \in \mathcal{D} \\ e \mid d}} \frac{\lambda_d}{d}\Bigr)^2 \;=\; \sum_{e \in \mathcal{D}} \frac{1}{G^2 \varphi(e)} \;=\; \frac{1}{G}.
+\]
+
+\emph{Claim 3 (Sieve majorization).} Let $\mathcal{A} = \{n \in (Y, 2Y] : n \equiv r \pmod M\}$ and $\mathcal{P} = \{n \in \mathcal{A} : n\text{ is prime}\}$. Every $n \in \mathcal{P}$ satisfies $n > Y \ge z$, so no $d \in \mathcal{D}$ with $d > 1$ divides $n$; hence $\sum_{d \in \mathcal{D},\, d \mid n} \lambda_d = \lambda_1 = 1$. Since squares are nonnegative,
+\[
+|\mathcal{P}| \;\le\; \sum_{n \in \mathcal{A}} \Bigl(\sum_{\substack{d \in \mathcal{D} \\ d \mid n}} \lambda_d\Bigr)^2 \;=\; \sum_{d_1, d_2 \in \mathcal{D}} \lambda_{d_1} \lambda_{d_2}\,|\{n \in \mathcal{A} : L \mid n\}|,
+\]
+where $L = \mathrm{lcm}(d_1, d_2)$. Since $\gcd(M, L) = 1$, the Chinese remainder theorem identifies $\{n \in (Y, 2Y] : n \equiv r \pmod M,\, L \mid n\}$ with a single residue class modulo $M L$ in an interval of length $Y$, whose cardinality differs from $Y/(M L)$ by at most $1$. Applying $|\lambda_{d_1}\lambda_{d_2}| \le 1$, Claim 2, and $|\mathcal{D}| \le z$ gives
+\[
+|\mathcal{P}| \;\le\; \frac{Y}{M} \sum_{d_1, d_2 \in \mathcal{D}} \frac{\lambda_{d_1}\lambda_{d_2}}{\mathrm{lcm}(d_1, d_2)} + \sum_{d_1, d_2 \in \mathcal{D}} 1 \;\le\; \frac{Y}{M G} + z^2. \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[{Lower bounds for the Selberg sum $G$}]\label{lem:selberg-G}
+Let $D \ge 1$ and $z \ge D$ be integers, and put $\mathcal{D}_0 = \{d \in [1, z] : d\text{ is squarefree and }\gcd(d, D) = 1\}$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item One has $\sum_{d \in \mathcal{D}_0} \varphi(d)^{-1} \ge \frac{\varphi(D)}{D}\,\log(\lfloor z/D \rfloor + 1)$.
+\item For every prime $p$, setting $\mathcal{D}_1 = \{d \in \mathcal{D}_0 : p \nmid d\}$, one has $\sum_{d \in \mathcal{D}_1} \varphi(d)^{-1} \ge \frac{p - 1}{p} \sum_{d \in \mathcal{D}_0} \varphi(d)^{-1}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), group integers $n \in [1, z]$ coprime to $D$ by their squarefree kernel $\mathrm{rad}(n) = \prod_{q \mid n} q \in \mathcal{D}_0$:
+\[
+\sum_{\substack{1 \le n \le z \\ \gcd(n, D) = 1}} \frac{1}{n} \;=\; \sum_{d \in \mathcal{D}_0} \sum_{\substack{1 \le n \le z \\ \mathrm{rad}(n) = d}} \frac{1}{n} \;\le\; \sum_{d \in \mathcal{D}_0} \prod_{q \mid d} \sum_{r = 1}^{z} \frac{1}{q^r} \;\le\; \sum_{d \in \mathcal{D}_0} \prod_{q \mid d} \frac{1}{q - 1} \;=\; \sum_{d \in \mathcal{D}_0} \frac{1}{\varphi(d)}.
+\]
+On the other hand, putting $Q = \lfloor z/D \rfloor \ge 1$, each block $(r D, (r + 1) D]$ ($0 \le r < Q$) lies in $[1, z]$ and contains exactly $\varphi(D)$ integers coprime to $D$, each at most $(r + 1) D$, so
+\[
+\sum_{\substack{1 \le n \le z \\ \gcd(n, D) = 1}} \frac{1}{n} \;\ge\; \frac{\varphi(D)}{D} \sum_{r = 1}^{Q} \frac{1}{r} \;\ge\; \frac{\varphi(D)}{D}\,\log(Q + 1),
+\]
+since $\log(r + 1) - \log r = \log(1 + r^{-1}) \le r^{-1}$.
+
+For (2), every $d \in \mathcal{D}_0 \setminus \mathcal{D}_1$ has the form $d = p u$ with $u \in \mathcal{D}_1$ and $\varphi(d) = (p - 1)\varphi(u)$, so $\sum_{d \in \mathcal{D}_0 \setminus \mathcal{D}_1} \varphi(d)^{-1} \le (p - 1)^{-1} \sum_{u \in \mathcal{D}_1} \varphi(u)^{-1}$. Adding $\sum_{d \in \mathcal{D}_1} \varphi(d)^{-1}$ gives $\sum_{d \in \mathcal{D}_0} \varphi(d)^{-1} \le \frac{p}{p - 1} \sum_{d \in \mathcal{D}_1} \varphi(d)^{-1}$.
+\end{proof}
+
+\begin{corollary}[{Uniform dyadic bound for shifted-prime divisibility}]\label{cor:dyadic-shift}
+Let $D \ge 1$, $r_0 \ge 0$, let $p$ be a prime with $p \nmid D$, let $e \in \{1, 2\}$, and let $n \ge 16$ satisfy $D^5 \le 2^{\lfloor n/4 \rfloor}$. Then
+\begin{align*}
+\bigl|\{q \in (2^n, 2^{n+1}] : q\text{ prime},\; q \equiv r_0 \pmod D,\; q &\equiv 1 \pmod{p^e}\}\bigr| \\
+&\le\; \frac{6 \cdot 2^n}{\varphi(D)\,p^{e-1}(p - 1)\log(2^n)} + 2^{2\lfloor n/4 \rfloor}.
+\end{align*}
+\end{corollary}
+
+\begin{proof}
+By the Chinese remainder theorem (since $\gcd(D, p^e) = 1$), the two congruences merge into a single congruence modulo $M = D p^e$. Apply Lemma~\ref{lem:selberg} with $Y = 2^n$ and $z = 2^{\lfloor n/4 \rfloor}$. The coprimality condition $\gcd(d, D p^e) = 1$ equals $\gcd(d, D) = 1$ and $p \nmid d$, so Lemma~\ref{lem:selberg-G} gives
+\[
+M G \;\ge\; D p^e \cdot \frac{p - 1}{p} \cdot \frac{\varphi(D)}{D}\,\log(\lfloor z/D \rfloor + 1) \;=\; \varphi(D)\,p^{e-1}(p - 1)\,\log(\lfloor z/D \rfloor + 1).
+\]
+Since $D^5 \le z$, we have $(z/D)^5 \ge z^4$, hence $\log(\lfloor z/D \rfloor + 1) \ge \log(z/D) \ge \frac{4}{5}\log z = \frac{4}{5}\lfloor n/4 \rfloor \log 2$. For $n \ge 16$, $5 n \le 24 \lfloor n/4 \rfloor$, so $\frac{4}{5}\lfloor n/4 \rfloor \ge \frac{1}{6} n$ and $\log(\lfloor z/D \rfloor + 1) \ge \frac{1}{6}\log(2^n)$. Substituting into Lemma~\ref{lem:selberg} concludes the proof.
+\end{proof}
+
+\subsection{Good primes in prescribed arithmetic progressions}
+
+\begin{proposition}[{Existence of good primes in arithmetic progressions}]\label{prop:good-prime}
+Let $t \ge 1$, $D \ge 1$, and $r_0 \ge 0$ be integers such that $\gcd(r_0, D) = 1$ and every prime $p \le 20000\,t$ divides $D$. Then for every $N_0 \ge 0$ there exists a prime $q > N_0$ with $q \equiv r_0 \pmod D$ such that:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $p^2 \nmid (q - 1)$ for every prime $p \nmid D$; and
+\item $\sum_{p \mid (q - 1),\, p \nmid D} \frac{1}{p} \le \frac{1}{100\,t}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Put $L_0 = 20000\,t$ and call a prime $q$ \emph{good} if $q \equiv r_0 \pmod D$ and (1)--(2) hold. Suppose for contradiction that the set of good primes is finite. Choose the dyadic cutoff $n_0 = 4(5 D + 200 t + 10) \ge 840$; for every $n \ge n_0$, we have $D^5 \le 2^{\lfloor n/4 \rfloor}$ and $4 / 2^{\lfloor n/4 \rfloor} \le (200 t)^{-1}$.
+
+For each $n \ge n_0$, put $Y = 2^n$, $z = 2^{\lfloor n/4 \rfloor}$, and $w_n = \frac{\log(2 Y)}{Y} = \frac{(n + 1)\log 2}{2^n} \le \frac{n}{2^n}$, and let $\mathcal{B}(n)$ denote the set of primes $q \in (Y, 2Y]$ with $q \equiv r_0 \pmod D$ that fail to be good. Every $q \in \mathcal{B}(n)$ lies in $\mathcal{B}_1(n) \cup \mathcal{B}_2(n)$, where:
+\begin{itemize}[leftmargin=1.8em]
+\item $\mathcal{B}_1(n)$ consists of those $q$ divisible modulo $q - 1$ by $p^2$ for some prime $p \nmid D$;
+\item $\mathcal{B}_2(n)$ consists of those $q$ with $\sum_{p \mid (q - 1),\, p \nmid D,\, p \le z} p^{-1} > (200 t)^{-1}$.
+\end{itemize}
+
+Indeed, if $q \notin \mathcal{B}_1(n)$ fails (2), then at most $4$ primes $p > z$ can divide $q - 1$ (since $5$ such primes would force $q - 1 \ge (z + 1)^5 > 2^{5(\lfloor n/4 \rfloor + 1)} \ge 2^{n+2} > 2Y \ge q$), contributing at most $4/z \le (200 t)^{-1}$ to the reciprocal sum and forcing the $p \le z$ portion above $(100 t)^{-1} - (200 t)^{-1} = (200 t)^{-1}$. Note also that every prime $p \nmid D$ satisfies $p > L_0$.
+
+\emph{Bounding $|\mathcal{B}_1(n)|\,w_n$.} Split the offending prime $p > L_0$ at $n^3$. For $L_0 < p \le n^3$, Corollary~\ref{cor:dyadic-shift} with $e = 2$ and $\frac{n + 1}{n} \le \frac{7}{6}$ gives
+\[
+|\{q \in (Y, 2Y] : q\text{ prime},\; q \equiv r_0 \pmod D,\; p^2 \mid (q - 1)\}|\,w_n \;\le\; \frac{7}{\varphi(D)\,p(p - 1)} + \frac{n}{z},
+\]
+since $z^2 w_n \le n z^2 / Y \le n / z$ (as $3\lfloor n/4 \rfloor \le n$). Summing over $L_0 < p \le n^3$ and telescoping $\sum_{p > L_0} \frac{1}{p(p - 1)} \le \frac{1}{L_0}$ yields at most $\frac{7}{\varphi(D) L_0} + \frac{n^4}{z}$. For $n^3 < p \le \sqrt{2Y}$, the trivial progression count gives at most $Y/p^2 + 1$ integers $q \in (Y, 2Y]$ with $q \equiv 1 \pmod{p^2}$; summing over $n^3 < p \le \sqrt{2Y}$ and multiplying by $w_n \le n/Y$ yields at most $\frac{1}{n^2} + \frac{n\sqrt{2Y}}{Y} \le \frac{3}{n^2}$ (since $n \ge 840$ implies $n^6 \le 2Y$).
+
+\emph{Bounding $|\mathcal{B}_2(n)|\,w_n$.} By Markov's inequality and Corollary~\ref{cor:dyadic-shift} with $e = 1$,
+\[
+\begin{aligned}
+|\mathcal{B}_2(n)|\,w_n &\;\le\; 200 t \sum_{\substack{L_0 < p \le z \\ p\text{ prime},\; p \nmid D}} \frac{1}{p}\Bigl(\frac{7}{\varphi(D)(p - 1)} + \frac{n}{z}\Bigr) \\
+&\;\le\; \frac{1400 t}{\varphi(D) L_0} + \frac{400 t n^2}{z},
+\end{aligned}
+\]
+using the crude harmonic bound $\sum_{p \le z} p^{-1} \le 1 + \log z \le 2 n$. Since $L_0 = 20000\,t$, we have
+\[
+\frac{7 + 1400 t}{\varphi(D) L_0} \;=\; \frac{7 + 1400 t}{20000 t\,\varphi(D)} \;\le\; \frac{1407}{20000\,\varphi(D)} \;<\; \frac{1}{9\,\varphi(D)},
+\]
+and since $n \ge 840$ gives $n^4 / z \le n^{-2}$, we obtain for every $n \ge n_0$ the uniform dyadic estimate
+\[
+|\mathcal{B}(n)|\,w_n \;\le\; \frac{1}{9\,\varphi(D)} + (1400 t + 10)\Bigl(\frac{1}{n^2} + \frac{n^2}{2^{\lfloor n/4 \rfloor}}\Bigr).
+\]
+
+\emph{Dirichlet-series comparison as $x \to 1^+$.} For any real $x \in (1, 2]$, every $q \in (2^n, 2^{n+1}]$ satisfies $\frac{\log q}{q^x} \le 2^{-(x - 1) n} w_n$. Summing over $n \ge n_0$, the geometric factor contributes $\sum_{n \ge 0} 2^{-(x - 1) n} = (1 - 2^{-(x - 1)})^{-1} \le \frac{3}{x - 1}$ (as $1 - 2^{-(x - 1)} \ge \frac{\log 2}{2}(x - 1) \ge \frac{1}{3}(x - 1)$ on $(1, 2]$), while the convergent series $\sum_{n \ge n_0} (n^{-2} + n^2 2^{-\lfloor n/4 \rfloor})$ contributes a finite constant $C_{\mathrm{conv}}$ independent of $x$. Because both $\{q \le 2^{n_0}\}$ and the set of good primes are finite by assumption, there is a constant $C_{\mathrm{fin}}$ independent of $x \in (1, 2]$ such that
+\[
+\sum_{\substack{q\text{ prime} \\ q \equiv r_0 \pmod D}} \frac{\log q}{q^x} \;\le\; \frac{1}{3\,\varphi(D)(x - 1)} + C_{\mathrm{fin}} \qquad \forall\, x \in (1, 2].
+\]
+On the other hand, Dirichlet's theorem on primes in arithmetic progressions \cite{Dirichlet1837} in quantitative $L$-series form (via the simple pole of $\sum_{n \equiv r_0 \pmod D} \Lambda(n)\,n^{-x}$ with residue $\varphi(D)^{-1}$ at $x = 1$ and the convergence of the prime-power contribution $\sum_{r \ge 2,\, p^r \equiv r_0} (\log p)\,p^{-r x}$ for $x > 1/2$) provides a constant $C_1$ such that
+\[
+\sum_{\substack{q\text{ prime} \\ q \equiv r_0 \pmod D}} \frac{\log q}{q^x} \;\ge\; \frac{1}{\varphi(D)(x - 1)} - C_1 \qquad \forall\, x \in (1, 2].
+\]
+Subtracting gives $\frac{2}{3\,\varphi(D)(x - 1)} \le C_1 + C_{\mathrm{fin}}$ for all $x \in (1, 2]$, which fails as soon as $x - 1$ is sufficiently small. This contradiction proves that infinitely many good primes exist.
+\end{proof}
+
+\subsection{Inductive construction of good prime tuples}
+
+\begin{proposition}[{Existence of good prime tuples}]\label{prop:good-tuple}
+For every integer $t \ge 1$, there exist primes $q_1 < q_2 < \dots < q_t$, integers $a_1, \dots, a_t \ge 3$, and odd squarefree positive integers $U_1, \dots, U_t$ satisfying, for all $1 \le i \le t$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $q_i - 1 = 2^{a_i} U_i$ and $q_i > 2^{a_i} + 3$;
+\item every prime $p \mid U_i$ satisfies $p > 20000\,t$, and $\sum_{p \mid U_i} p^{-1} \le (100 t)^{-1}$;
+\item $\gcd(U_i, U_j) = 1$ and $q_i \nmid U_j$ for all $1 \le j \le t$ with $j \ne i$;
+\item $a_i > \sum_{j < i} (a_j + \omega(U_j))$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Construct $(q_i, a_i, U_i)$ inductively for $i = 1, \dots, t$. Having built the first $i - 1$ triples, set
+\[
+a_i \;=\; 3 + \sum_{j < i} (a_j + \omega(U_j)) \;\ge\; 3,
+\]
+and let $S_i$ be the finite set of odd primes consisting of all odd primes $p \le 20000\,t$, all $q_j$ ($j < i$), and all prime factors of $U_j$ ($j < i$). Set $D = 2^{a_i + 1} \prod_{p \in S_i} p$. By the Chinese remainder theorem, choose $r_0 \ge 0$ with $r_0 \equiv 2^{a_i} + 1 \pmod{2^{a_i + 1}}$ and $r_0 \equiv 2 \pmod p$ for every $p \in S_i$. Then $r_0$ is odd and $r_0 \not\equiv 0 \pmod p$ for every $p \in S_i$ (as $p \ge 3$), so $\gcd(r_0, D) = 1$, while every prime $p \le 20000\,t$ divides $D$. Choose $N_0 = \max\bigl(\{2^{a_i} + 3\} \cup \{q_j : j < i\} \cup \bigcup_{j < i} \{p : p \mid U_j\}\bigr)$ and apply Proposition~\ref{prop:good-prime} to obtain a prime $q_i > N_0$ with $q_i \equiv r_0 \pmod D$ satisfying 4.4(1)--(2).
+
+Since $q_i - 1 \equiv 2^{a_i} \pmod{2^{a_i + 1}}$, we have $q_i - 1 = 2^{a_i} U_i$ with $U_i$ odd. For every $p \in S_i$, $q_i - 1 \equiv 1 \pmod p$, so $p \nmid U_i$. Hence every prime $p \mid U_i$ satisfies $p \nmid D$; in particular $p > 20000\,t$, $p \ne q_j$ and $p \nmid U_j$ for all $j < i$, and by 4.4(1) we have $p^2 \nmid (q_i - 1)$, so $U_i$ is squarefree. Moreover, the prime factors of $U_i$ are precisely the prime factors of $q_i - 1$ not dividing $D$, so 4.4(2) gives $\sum_{p \mid U_i} p^{-1} \le (100 t)^{-1}$. Finally, $q_i > N_0$ ensures $q_i > q_{i-1}$, $q_i > 2^{a_i} + 3$, and $q_i \nmid U_j$ for all $j < i$.
+\end{proof}
+
+
+
+\section{Singleton Shift-Cluster Rigidity and Zero-Parasite Cluster Deletion}\label{sec:deletion}
+
+\subsection{Shift clusters and exact singleton rigidity}\label{subsec:singleton}
+
+Let $M \ge 1$ be an odd integer and $e \ge 0$. Define the $s$-th \emph{shift cluster} of $\mathcal{S}(2^e M)$ by
+\[
+\mathcal{C}_s(e, M) \;=\; \{n \in \mathcal{S}(2^e M) : v_2(n) - e = s\}.
+\]
+
+\begin{lemma}[{Shift-cluster parametrization}]\label{lem:cluster-param}
+For every odd integer $M \ge 1$ and all $e, s \ge 0$,
+\[
+n \in \mathcal{C}_s(e, M) \;\Longleftrightarrow\; \exists\, y \in \mathbb{Z}_{\ge 1}\text{ odd such that } n = 2^{e+s} M y \text{ and } 2^s y = (e + s + 1)\,\tau(M y).
+\]
+\end{lemma}
+
+\begin{proof}
+If $n = 2^e M\,\tau(n) > 0$, then writing $\tau(n) = 2^s y$ with $y$ odd gives $n = 2^{e+s} M y$ with $M y$ odd, so $v_2(n) = e + s$ and $\tau(n) = (e + s + 1)\,\tau(M y)$, whence $2^s y = (e + s + 1)\,\tau(M y)$. The converse is immediate by multiplicativity of $\tau$.
+\end{proof}
+
+Now fix a good prime tuple $(q_i, a_i, U_i)_{i=1}^t$ as in Proposition~\ref{prop:good-tuple}, and set
+\[
+M \;=\; \prod_{i=1}^t q_i^{q_i - 2}, \qquad P_{\mathrm{forb}} \;=\; 6 \prod_{i=1}^t q_i \prod_{i=1}^t U_i.
+\]
+
+\begin{proposition}[{Exact singleton shift-cluster rigidity}]\label{prop:singleton}
+Let $t \ge 1$, $e \ge 0$, $j \in \{1, \dots, t\}$, and let $u \ge 1$ be a squarefree integer with $\gcd(u, P_{\mathrm{forb}}) = 1$ such that
+\[
+u \;=\; e + s + 1, \qquad s \;=\; a_j + \omega(U_j) + \omega(u).
+\]
+Then $\mathcal{C}_s(e, M) = \{n_0\}$ has exact cardinality $1$, where $n_0 = 2^{e+s} M y_0$ and $y_0 = \bigl(\prod_{i \ne j} q_i\bigr) U_j u$.
+\end{proposition}
+
+\begin{proof}
+First verify $n_0 \in \mathcal{C}_s(e, M)$. Because $\gcd(u, P_{\mathrm{forb}}) = 1$, $u$ is odd and coprime to every $q_i$ and every $U_i$; by Proposition~\ref{prop:good-tuple}, $U_j$ is odd, squarefree, and coprime to every $q_i$. Hence $y_0$ is odd and $M y_0 = q_j^{q_j - 2} \bigl(\prod_{i \ne j} q_i^{q_i - 1}\bigr) U_j u$ is a product of pairwise coprime factors, giving
+\[
+(e + s + 1)\,\tau(M y_0) \;=\; u \cdot (q_j - 1) \Bigl(\prod_{i \ne j} q_i\Bigr) \cdot 2^{\omega(U_j)} \cdot 2^{\omega(u)} \;=\; 2^{a_j + \omega(U_j) + \omega(u)} \Bigl(\prod_{i \ne j} q_i\Bigr) U_j u \;=\; 2^s y_0.
+\]
+
+Conversely, let $n \in \mathcal{C}_s(e, M)$, so $n = 2^{e+s} M y$ with $y$ odd and $2^s y = u\,\tau(M y)$. Factor out the tuple primes $q_i$ to write $y = \bigl(\prod_{i=1}^t q_i^{b_i}\bigr) w$ with $b_i \ge 0$, $w$ odd, and $\gcd(w, \prod_i q_i) = 1$. Then
+\begin{equation}\label{eq:cluster-fac}
+2^s \Bigl(\prod_{i=1}^t q_i^{b_i}\Bigr) w \;=\; u \Bigl(\prod_{i=1}^t (q_i - 1 + b_i)\Bigr)\,\tau(w).
+\end{equation}
+
+\emph{Step 1 ($b_i \le 1$ for all $i$, and $w$ is squarefree).} Put $I_{\mathrm{hi}} = \{i : b_i \ge 2\}$ and $W_{\mathrm{hi}} = \{p \mid w : v_p(w) \ge 2\}$, and suppose $I_{\mathrm{hi}} \cup W_{\mathrm{hi}} \ne \emptyset$. Notice that for every $i$ with $b_i \le 1$, $q_i - 1 + b_i$ equals $q_i$ (if $b_i = 1$) or $q_i - 1 = 2^{a_i} U_i$ (if $b_i = 0$). In particular, $\gcd(u, 3) = 1$, $\gcd(U_i, 3) = 1$, and $q_i > 3$, while $u$ and every $U_i$ are squarefree and pairwise coprime to one another and to every $q_r$.
+
+For any $p \in W_{\mathrm{hi}}$ with $e_p = v_p(w) \ge 2$: if $p = 3$, then $3 \nmid u \prod_{b_i \le 1} (q_i - 1 + b_i)$, so the entire power $3^{e_p}$ divides $H = \bigl(\prod_{i \in I_{\mathrm{hi}}} (q_i - 1 + b_i)\bigr)\bigl(\prod_{r \in W_{\mathrm{hi}}} (v_r(w) + 1)\bigr)$, because $\tau(w) = 2^{\omega_1(w)} \prod_{r \in W_{\mathrm{hi}}} (v_r(w) + 1)$ and $p$ is odd. If $p \ge 5$, then $v_p\bigl(u \prod_{b_i \le 1} (q_i - 1 + b_i)\bigr) \le 1$, so at least $p^{e_p - 1}$ divides $H$. Similarly, for any $i \in I_{\mathrm{hi}}$, $q_i \nmid u \prod_{b_r \le 1} (q_r - 1 + b_r)$ (as the $q_r$ are distinct and coprime to $u$ and every $U_r$), so the full power $q_i^{b_i}$ divides $H$. Since the primes $\{q_i : i \in I_{\mathrm{hi}}\} \cup W_{\mathrm{hi}}$ are pairwise distinct (as $\gcd(w, \prod_i q_i) = 1$), their product divides $H > 0$, giving
+\[
+\Bigl(\prod_{i \in I_{\mathrm{hi}}} q_i^{b_i}\Bigr) \Bigl(\prod_{p \in W_{\mathrm{hi}}} p^{e_p - 1 + \mathbf{1}_{p = 3}}\Bigr) \;\le\; \Bigl(\prod_{i \in I_{\mathrm{hi}}} (q_i - 1 + b_i)\Bigr) \Bigl(\prod_{p \in W_{\mathrm{hi}}} (e_p + 1)\Bigr).
+\]
+However, every single factor on the left is \emph{strictly} larger than its counterpart on the right:
+\begin{itemize}[leftmargin=1.8em]
+\item for $i \in I_{\mathrm{hi}}$, $q_i \ge 5$ and $b_i \ge 2$ imply $q_i - 1 + b_i < q_i^{b_i}$ (at $b_i = 2$, $q_i + 1 < q_i^2$, and multiplying by $q_i \ge 5$ preserves the strict bound);
+\item for $p = 3 \in W_{\mathrm{hi}}$ with $e_3 \ge 2$, $e_3 + 1 < 3^{e_3}$;
+\item for $p \ge 5$ in $W_{\mathrm{hi}}$ with $e_p \ge 2$, $e_p + 1 < 5^{e_p - 1} \le p^{e_p - 1}$ (at $e_p = 2$, $3 < 5$).
+\end{itemize}
+
+Since $I_{\mathrm{hi}} \cup W_{\mathrm{hi}} \ne \emptyset$, the left-hand side is strictly greater than the right-hand side, a contradiction. Hence $b_i \in \{0, 1\}$ for every $i$, and $w$ is squarefree.
+
+\emph{Step 2 (Exact identification of $w$ and the drop set $B$).} Let $B = \{i : b_i = 0\}$. Cancelling the common positive factor $\prod_{i \notin B} q_i$ from \eqref{eq:cluster-fac} and using $q_i - 1 = 2^{a_i} U_i$ for $i \in B$ and $\tau(w) = 2^{\omega(w)}$ gives
+\[
+2^s\,w \;=\; 2^{\omega(w) + \sum_{i \in B} a_i} \cdot \Bigl(u \prod_{i \in B} U_i\Bigr).
+\]
+Because both $w$ and $u \prod_{i \in B} U_i$ are odd, equality of odd parts forces $w = u \prod_{i \in B} U_i$, and equality of $2$-adic valuations forces $s = \omega(w) + \sum_{i \in B} a_i$. Since $u$ and the $U_i$ ($i \in B$) are pairwise coprime, $\omega(w) = \omega(u) + \sum_{i \in B} \omega(U_i)$. Substituting $s = a_j + \omega(U_j) + \omega(u)$ and subtracting $\omega(u)$ yields
+\[
+\sum_{i \in B} \bigl(a_i + \omega(U_i)\bigr) \;=\; a_j + \omega(U_j).
+\]
+Now let $w_i = a_i + \omega(U_i) > 0$; Proposition~\ref{prop:good-tuple}(4) states $\sum_{i < r} w_i < a_r \le w_r$ for every $r$. No element $r > j$ can lie in $B$, since $w_r > \sum_{i < r} w_i \ge w_j$. Thus $B \subseteq \{1, \dots, j\}$. If $j \notin B$, then $B \subseteq \{1, \dots, j - 1\}$, giving $\sum_{i \in B} w_i < a_j \le w_j$, impossible. Hence $j \in B$, and the remaining sum $\sum_{i \in B \setminus \{j\}} w_i$ vanishes, forcing $B = \{j\}$. Consequently $b_j = 0$, $b_i = 1$ for all $i \ne j$, and $w = u U_j$, so $y = y_0$ and $n = n_0$.
+\end{proof}
+
+\subsection{Zero-parasite sequential Fermat-exponent cluster deletion}\label{subsec:deletion}
+
+We first record two elementary divisor inequalities for odd integers and large primes.
+
+\begin{lemma}\label{lem:div-ineq}
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item If $y \ge 1$ is odd, $p$ is prime, and $r \le v_p(y)$, then $3^r\,\tau(y) \le (r + 1)\,y$.
+\item If $m \ge 0$, $j \ge 1$, and $z \ge 2^{2 m + 4}$, then $(2^m + j) \cdot 3^j \le z^j$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), the case $r = 0$ is $\tau(y) \le y$. For $r \ge 1$, set $a = v_p(y) \ge r \ge 1$ and write $y = p^a u$ with $p \nmid u$; since $y$ is odd, $p \ge 3$. By induction on $a - r$, $(a + 1) \cdot 3^r \le (r + 1) \cdot 3^a \le (r + 1) p^a$, and multiplying by $\tau(u) \le u$ yields $3^r (a + 1)\tau(u) \le (r + 1) p^a u$.
+
+For (2), note $z \ge 16 \cdot 4^m \ge 16 \cdot 2^m \ge 3 \cdot 2^{m+1}$ and $z \ge 16 > 6$. At $j = 1$, $(2^m + 1) \cdot 3 \le 3 \cdot 2^{m+1} \le z$; for the inductive step $j \to j + 1$, $(2^m + j + 1) \cdot 3^{j+1} \le 6 \cdot (2^m + j) \cdot 3^j \le z \cdot z^j = z^{j+1}$.
+\end{proof}
+
+\begin{proposition}[{Zero-parasite sequential cluster deletion}]\label{prop:deletion}
+Let $M \ge 1$ be odd, and let $e, m, Z, R_0, S_{\max}, k$ be nonnegative integers with $m \ge 1$ satisfying:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item (Total solution budget) $|\mathcal{S}(2^e M)| \le R_0$ and $R_0 m < e$;
+\item (Shift-cap dominance) $2 (2 e + S_{\max} + 1) \cdot 2^{R_0 m}\,\tau(M) < 2^{S_{\max}}$;
+\item (Private-prime separation) $Z \ge 2^{2 m + 4}$, $Z > 2(M + 1)$, $Z > R_0 m + S_{\max} + 2$, and $(2 e + S_{\max} + 1) \cdot 2^{R_0 m}\,\tau(M)\,Z < 3^{\lfloor Z/2 \rfloor}$;
+\item (Squareful control) every odd $y \ge 1$ and $s \ge 0$ with $2^s y = (e + s + 1)\,\tau(M y)$ satisfy $\mathrm{sf}(M y)^4 \le 2^m$;
+\item (Large prime divisor per shift) every odd $y \ge 1$ and $s \ge 0$ with $2^s y = (e + s + 1)\,\tau(M y)$ possesses a prime $z \ge Z$ dividing $e + s + 1$;
+\item (No large prime square in the pruning window) for every $u \in [e - R_0 m, e + S_{\max} + 1]$ and every prime $z \ge Z$, one has $z^2 \nmid u$;
+\item (Singleton supply) $|\{s \in [0, S_{\max}] : |\mathcal{C}_s(e, M)| = 1\}| \ge k$.
+\end{enumerate}
+\end{proposition}
+
+\emph{Then there exists an integer $c \ge 2^{e - R_0 m}$ with $|\mathcal{S}(c)| = k$.}
+
+\begin{proof}
+By Proposition~\ref{prop:finite}, $\mathcal{S}(2^e M)$ is finite. Let $\Sigma = \{v_2(n) - e : n \in \mathcal{S}(2^e M)\}$ be the set of nonempty shifts, so $|\Sigma| \le |\mathcal{S}(2^e M)| \le R_0$. Put $B_{\mathrm{mul}} = 2^{R_0 m}\,\tau(M)$.
+
+\emph{Step 1 (Universal shift cap and exclusion of large primes from $\tau(M y)$).} Whenever $\sigma \ge 0$ satisfies $2^\sigma \le (e + \sigma + 1) B_{\mathrm{mul}}$, we have $\sigma \le S_{\max}$ (since by induction from (2), $(2 e + \sigma + 1) B_{\mathrm{mul}} < 2^\sigma$ for all $\sigma \ge S_{\max} + 1$). Using the submultiplicativity $\tau(a b) \le \tau(a)\tau(b)$ and $\tau(y) \le y$, any solution $2^s y = (e + s + 1)\,\tau(M y)$ satisfies $2^s \le (e + s + 1)\,\tau(M) \le (e + s + 1) B_{\mathrm{mul}}$, so $s \le S_{\max}$ for every $s \in \Sigma$.
+
+Next, let $y \ge 1$ be odd, $q \ge Z$ be prime, and assume $y \le (2 e + S_{\max} + 1) \cdot 2^{R_0 m}\,\tau(M y)$. We claim $q \nmid \tau(M y)$. Suppose $q \mid \tau(M y) = \prod_{p \mid M y} (v_p(M y) + 1)$. Then $q \mid (v_p(M y) + 1)$ for some prime $p \mid M y$, so $v_p(M y) \ge q - 1 \ge Z - 1$. Since $v_p(M) \le M$ and $Z > 2(M + 1)$, we get $v_p(y) = v_p(M y) - v_p(M) \ge \lfloor Z/2 \rfloor$. Applying Lemma~\ref{lem:div-ineq}(1) with $r = \lfloor Z/2 \rfloor$ and using $\tau(M y) \le \tau(M)\tau(y)$ gives
+\[
+3^{\lfloor Z/2 \rfloor}\,\tau(y) \;\le\; (\lfloor Z/2 \rfloor + 1)\,y \;\le\; Z \cdot (2 e + S_{\max} + 1) \cdot 2^{R_0 m}\,\tau(M)\,\tau(y),
+\]
+contradicting (3) since $\tau(y) > 0$.
+
+\emph{Step 2 (Cluster-private primes).} For each $s \in \Sigma$, choose by (5) a prime $z_s \ge Z$ dividing $e + s + 1$. Note $z_s > M \ge 1$ is an odd prime coprime to $M$. For any $n = 2^{e + s'} M y \in \mathcal{S}(2^e M)$ (with $s' \in \Sigma$ and $2^{s'} y = (e + s' + 1)\,\tau(M y)$), we claim $z_s \mid n \iff s' = s$. If $s' = s$, then $z_s \mid (e + s + 1) \mid 2^s y$ and $z_s$ is odd, so $z_s \mid y \mid n$. Conversely, if $z_s \mid n = 2^{e + s'} M y$, then $z_s \mid y$, so $z_s \mid (e + s' + 1)\,\tau(M y)$; by Step 1 (since $y \le 2^{s'} y = (e + s' + 1)\,\tau(M y)$ and $s' \le S_{\max}$), $z_s \nmid \tau(M y)$, whence $z_s \mid (e + s' + 1)$. Thus $z_s \mid |s - s'| \le S_{\max} < Z \le z_s$, forcing $s' = s$. In particular, the map $s \mapsto z_s$ is injective on $\Sigma$.
+
+\emph{Step 3 (Inductive zero-parasite cluster deletion).} For every subset $I \subseteq \Sigma$, put $P_I = \prod_{s \in I} z_s^{2^m - 1}$ and $c_I = 2^{e - |I| m} M P_I$. We prove by induction on $I$ that
+\begin{equation}\label{eq:del-inv}
+\mathcal{S}(c_I) \;=\; \{P_I n : n \in \mathcal{S}(2^e M),\; v_2(n) - e \notin I\}.
+\end{equation}
+For $I = \emptyset$, \eqref{eq:del-inv} is tautological. For the inductive step, let $I \subseteq \Sigma$ satisfy \eqref{eq:del-inv}, let $s_0 \in \Sigma \setminus I$, write $z = z_{s_0}$ and $\nu = |I| + 1 \le R_0$, so $\nu m < e$ and $c_{I \cup \{s_0\}} = 2^{e - \nu m} M z^{2^m - 1} P_I$.
+
+For the reverse inclusion, if $n \in \mathcal{S}(2^e M)$ has $v_2(n) - e \notin I \cup \{s_0\}$, then $P_I n \in \mathcal{S}(c_I)$ by the induction hypothesis and $z \nmid P_I n$ by Step 2 (as $z \ne z_s$ for $s \in I$ and $z \nmid n$). Hence $\tau(z^{2^m - 1} P_I n) = 2^m \tau(P_I n)$ and $c_{I \cup \{s_0\}} \tau(z^{2^m - 1} P_I n) = z^{2^m - 1} c_I \tau(P_I n) = z^{2^m - 1} P_I n$.
+
+For the forward inclusion, let $N \in \mathcal{S}(c_{I \cup \{s_0\}})$. Since $z^{2^m - 1} \mid c_{I \cup \{s_0\}} \mid N$, write $N = z^{2^m - 1 + j} W$ with $j \ge 0$ and $z \nmid W$. Then $\tau(N) = (2^m + j)\,\tau(W)$, and substituting into $2^m N = 2^m c_{I \cup \{s_0\}} \tau(N) = z^{2^m - 1} c_I (2^m + j)\,\tau(W)$ gives
+\begin{equation}\label{eq:del-step}
+2^m z^j W \;=\; (2^m + j)\,c_I\,\tau(W).
+\end{equation}
+If $j = 0$, cancelling $2^m$ gives $W = c_I\,\tau(W)$, so $W \in \mathcal{S}(c_I)$; by the induction hypothesis $W = P_I n$ with $n \in \mathcal{S}(2^e M)$ and $v_2(n) - e \notin I$, and since $z \nmid W$ implies $z \nmid n$, Step 2 gives $v_2(n) - e \ne s_0$, whence $N = z^{2^m - 1} P_I n$ lies in the right-hand side of \eqref{eq:del-inv}.
+
+Suppose now for contradiction that $j \ge 1$. Since $2^{e - \nu m} M P_I$ divides $c_{I \cup \{s_0\}} \mid N$ and is coprime to $z$, we may factor
+\[
+W \;=\; 2^{e - \nu m + \sigma} \Bigl(\prod_{s \in I} z_s^{2^m - 1 + j_s}\Bigr) M y
+\]
+with $\sigma \ge 0$, $j_s \ge 0$ for $s \in I$, and $y \ge 1$ odd and coprime to $\prod_{s \in I} z_s$ (note also $z \nmid y$ since $z \nmid W$). Substituting into \eqref{eq:del-step} and putting $U = e - \nu m + \sigma + 1$ yields the reduced parasite identity
+\begin{equation}\label{eq:parasite}
+2^\sigma\,z^j \Bigl(\prod_{s \in I} z_s^{j_s}\Bigr) y \;=\; U\,(2^m + j) \Bigl(\prod_{s \in I} (2^m + j_s)\Bigr)\,\tau(M y).
+\end{equation}
+
+\emph{Substep 3a (Bounding $\sigma \le S_{\max}$, $j < Z/2$, and $j_s < Z/2$).} By Lemma~\ref{lem:div-ineq}(2) (since $z \ge Z \ge 2^{2m+4}$ and $z_s \ge Z \ge 2^{2m+4}$), we have $2^m + j \le (2^m + j) \cdot 3^j \le z^j$, and for every $s \in I$, $2^m + j_s \le 2^m z_s^{j_s}$ (with equality for $j_s = 0$ and strict margin for $j_s \ge 1$). Multiplying gives
+\begin{equation}\label{eq:prod-jm}
+\prod_{s \in I} (2^m + j_s) \;\le\; 2^{|I| m} \prod_{s \in I} z_s^{j_s}.
+\end{equation}
+Substituting \eqref{eq:prod-jm}, $(2^m + j) \cdot 3^j \le z^j$, and $\tau(M y) \le \tau(M) y$ into \eqref{eq:parasite} yields
+\[
+2^\sigma \cdot 3^j \;\le\; U \cdot 2^{|I| m}\,\tau(M) \;\le\; (e + \sigma + 1)\,B_{\mathrm{mul}}.
+\]
+In particular $2^\sigma \le (e + \sigma + 1) B_{\mathrm{mul}}$, so $\sigma \le S_{\max}$ by Step 1, and hence $U \in [e - R_0 m, e + S_{\max} + 1]$ and $3^j \le (e + S_{\max} + 1) B_{\mathrm{mul}} < 3^{\lfloor Z/2 \rfloor}$ by (3), forcing $j < \lfloor Z/2 \rfloor$. Likewise, for any $s' \in I$ with $j_{s'} \ge 1$, keeping the $3^{j_{s'}}$ factor at $s'$ gives $3^{j_{s'}} \le (e + S_{\max} + 1) B_{\mathrm{mul}} < 3^{\lfloor Z/2 \rfloor}$, so $j_{s'} < \lfloor Z/2 \rfloor$ for all $s' \in I$. Moreover, cancelling $z^j \prod_{s \in I} z_s^{j_s}$ against $(2^m + j)\prod_{s \in I}(2^m + j_s)$ gives $y \le 2^\sigma y \le U \cdot 2^{|I| m}\,\tau(M y) \le (2 e + S_{\max} + 1) \cdot 2^{R_0 m}\,\tau(M y)$, so Step 1 guarantees $q \nmid \tau(M y)$ for every prime $q \ge Z$.
+
+\emph{Substep 3b (Collapsing $j = 1$, $j_s = 0$, and $U = e + s_0 + 1$).} For every $r < \lfloor Z/2 \rfloor$, we have $2^m + r < Z$ (as $2^m < Z/2$ by $Z \ge 2^{2m+4}$). Therefore every factor $2^m + j$, $2^m + j_s$ ($s \in I$), and $\tau(M y)$ on the right-hand side of \eqref{eq:parasite} is coprime to every prime $q \ge Z$. Consequently, $z^j \mid U$ and $z_s^{j_s} \mid U$ for every $s \in I$. Since $U \in [e - R_0 m, e + S_{\max} + 1]$, hypothesis (6) forbids $z^2 \mid U$, forcing $j = 1$. Since $z \mid U$ and $z \mid (e + s_0 + 1)$ while both integers lie in $[e - R_0 m, e + S_{\max} + 1]$ of diameter $R_0 m + S_{\max} + 1 < Z \le z$, we must have $U = e + s_0 + 1$, i.e., $\sigma = \nu m + s_0$. Similarly, if $j_s \ge 1$ for some $s \in I$, then $z_s \mid U = e + s_0 + 1$ and $z_s \mid (e + s + 1)$, forcing $|s - s_0| = 0$, contradicting $s_0 \notin I$. Thus $j_s = 0$ for every $s \in I$.
+
+\emph{Substep 3c (Invoking Theorem~\ref{thm:fermat-sf}).} Substituting $j = 1$, $j_s = 0$, and $\sigma = \nu m + s_0 = |I| m + m + s_0$ into \eqref{eq:parasite} and cancelling $2^{|I| m}$ gives
+\begin{equation}\label{eq:collapsed}
+2^{m + s_0}\,z\,y \;=\; (e + s_0 + 1)(2^m + 1)\,\tau(M y).
+\end{equation}
+Since $s_0 \in \Sigma$, choose an odd witness $y_0 \ge 1$ with $2^{s_0} y_0 = (e + s_0 + 1)\,\tau(M y_0)$. Because $z \mid (e + s_0 + 1)$ and $z$ is odd, $z \mid y_0$; write $y_0 = z \bar{y}$. If $z \mid \bar{y}$, then $z^2 \mid y_0 \mid (e + s_0 + 1)\,\tau(M y_0)$, and since $z \nmid \tau(M y_0)$ by Step 1, $z^2 \mid (e + s_0 + 1)$, contradicting (6). Thus $\gcd(z, M \bar{y}) = 1$, whence $\tau(M y_0) = 2\,\tau(M \bar{y})$ and $\mathrm{sf}(M y_0) = \mathrm{sf}(z)\,\mathrm{sf}(M \bar{y}) = \mathrm{sf}(M \bar{y})$ by Lemma~\ref{lem:sf}(2)--(3). Multiplying \eqref{eq:collapsed} by $2(e + s_0 + 1) M\,\tau(M \bar{y}) = 2^{s_0} M z \bar{y}$ and cancelling the positive factor $2^{s_0} z (e + s_0 + 1)$ yields
+\[
+2^{m+1}\,(M y)\,\tau(M \bar{y}) \;=\; (2^m + 1)\,(M \bar{y})\,\tau(M y).
+\]
+Both $M \bar{y}$ and $M y$ are odd and positive, so Theorem~\ref{thm:fermat-sf} yields $2^m < \mathrm{sf}(M \bar{y})^4 = \mathrm{sf}(M y_0)^4$, contradicting (4). This proves \eqref{eq:del-inv}.
+
+\emph{Step 4 (Pruning to exact size $k$).} Every singleton shift $s \in [0, S_{\max}]$ with $|\mathcal{C}_s(e, M)| = 1$ is nonempty and therefore belongs to $\Sigma$; by (7), choose a $k$-element subset $K \subseteq \Sigma$ with $|\mathcal{C}_s(e, M)| = 1$ for every $s \in K$, and put $I = \Sigma \setminus K$. By \eqref{eq:del-inv} and injectivity of multiplication by $P_I > 0$,
+\[
+|\mathcal{S}(c_I)| \;=\; |\{n \in \mathcal{S}(2^e M) : v_2(n) - e \in K\}| \;=\; \sum_{s \in K} |\mathcal{C}_s(e, M)| \;=\; \sum_{s \in K} 1 \;=\; k,
+\]
+and since $|I| \le |\Sigma| \le R_0$, we have $c_I = 2^{e - |I| m} M P_I \ge 2^{e - R_0 m}$.
+\end{proof}
+
+
+
+\section{Moment Estimates, Tail Control, and Proof of Theorem~\ref{thm:infinite}}\label{sec:moments}
+
+\subsection{Auxiliary analytic estimates}
+
+\begin{lemma}[{Positive density of admissible squarefree integers}]\label{lem:sqf-density}
+Let $t \ge 1$ and let $G = (q_i, a_i, U_i)_{i=1}^t$ be a good prime tuple with forbidden product $P_{\mathrm{forb}} = 6 \prod_i q_i \prod_i U_i$. There exists $X_0(G) \ge 1$ such that for every integer $X \ge X_0(G)$ and every integer $S_{\mathrm{off}}$ with $100 S_{\mathrm{off}} \le X$,
+\[
+|\{u \in (X + S_{\mathrm{off}}, 2X] : u\text{ is squarefree and }\gcd(u, P_{\mathrm{forb}}) = 1\}| \;\ge\; \frac{X}{5}.
+\]
+\end{lemma}
+
+\begin{proof}
+Set $P = P_{\mathrm{forb}}$, $N_1 = X + S_{\mathrm{off}}$, $N_2 = 2X$, and $L = N_2 - N_1 \ge \frac{99}{100} X$. Since $6$, the $q_i$, and the $U_i$ are pairwise coprime and $\varphi(6)/6 = 1/3$,
+\[
+\frac{\varphi(P)}{P} \;=\; \frac{1}{3} \prod_{i=1}^t \Bigl(1 - \frac{1}{q_i}\Bigr) \prod_{i=1}^t \prod_{p \mid U_i} \Bigl(1 - \frac{1}{p}\Bigr).
+\]
+Applying the finite Weierstrass inequality $\prod_{x \in F} (1 - f(x)) \ge 1 - \sum_{x \in F} f(x)$ (valid for $0 \le f(x) \le 1$), together with $q_i > 20000\,t$ and $\sum_{p \mid U_i} p^{-1} \le (100 t)^{-1}$ from Proposition~\ref{prop:good-tuple}, we have $\prod_{i=1}^t (1 - q_i^{-1}) \ge 1 - t/(20000 t) \ge 99/100$, each $\varphi(U_i)/U_i \ge 1 - (100 t)^{-1}$, and hence $\prod_{i=1}^t (\varphi(U_i)/U_i) \ge 1 - t/(100 t) = 99/100$. Thus $\varphi(P)/P \ge \frac{1}{3}(99/100)^2 \ge 31/100$.
+
+Partitioning into the $\varphi(P)$ coprime residue classes modulo $P$ shows that the set $\mathcal{K} = \{u \in (N_1, N_2] : \gcd(u, P) = 1\}$ satisfies $|\mathcal{K}| \ge \frac{\varphi(P)}{P}\,L - P$. Any non-squarefree $u \in \mathcal{K}$ is divisible by $p^2$ for some prime $p \le \sqrt{2X}$ with $p \nmid P$; since $6 \mid P$, necessarily $p \ge 5$. For each prime $5 \le p \le 100$ with $p \nmid P$, summing over the $\varphi(P)$ coprime classes modulo $P$ (using $\gcd(P, p^2) = 1$) gives $|\{u \in \mathcal{K} : p^2 \mid u\}| \le \frac{\varphi(P)}{P} \frac{L}{p^2} + P$, while for $100 < p \le \sqrt{2X}$ we bound trivially by $L/p^2 + 1$. Since
+\[
+\sum_{\substack{5 \le p \le 100 \\ p\text{ prime}}} \frac{1}{p^2} \;\le\; \frac{1}{25} + \frac{1}{49} + \sum_{n = 11}^{100} \frac{1}{n(n - 1)} \;\le\; \frac{1}{25} + \frac{1}{49} + \frac{1}{10} \;<\; 0.1605
+\]
+and $\sum_{100 < p \le \sqrt{2X}} p^{-2} \le 1/100$, we obtain
+\[
+|\{u \in \mathcal{K} : u\text{ squarefree}\}| \;\ge\; \frac{\varphi(P)}{P}\Bigl(1 - \frac{1}{25} - \frac{1}{49} - \frac{1}{10}\Bigr) L - \frac{L}{100} - 101 P - \sqrt{2X}.
+\]
+Using $\varphi(P)/P \ge 31/100$ and $L \ge \frac{99}{100} X$, the coefficient of $X$ exceeds $0.31 \times 0.8395 \times 0.99 - 0.01 > 0.247$; taking $X_0(G) = 10000 (P + 100)^2$ guarantees $101 P \le 0.02 X$ and $\sqrt{2X} \le 0.01 X$, leaving strictly more than $X/5$ admissible squarefree integers.
+\end{proof}
+
+\begin{lemma}[{First moment of $\omega(u)$ at doubly exponential scale}]\label{lem:omega-moment}
+For every integer $N \ge 4$, putting $K = 2^N$ and $X = 2^K$, one has
+\[
+\sum_{u = 1}^{2X} \omega(u) \;\le\; 40\,N\,X.
+\]
+\end{lemma}
+
+\begin{proof}
+Interchanging summation gives $\sum_{u = 1}^{2X} \omega(u) = \sum_{p \le 2X} \lfloor 2X / p \rfloor \le 2X \sum_{p \le 2X} p^{-1}$, where $p$ runs over primes. Cover the primes $p \le 2X = 2^{K+1}$ by $[1, 16]$ together with the dyadic blocks $(2^j, 2^{j+1}]$ for $4 \le j \le K$. On $(2^j, 2^{j+1}]$, Lemma~\ref{lem:selberg} and Lemma~\ref{lem:selberg-G}(1) with $M = D = 1$, $Y = 2^j$, and $z = 2^{\lfloor j/3 \rfloor}$ yield $G \ge \log(z + 1) \ge \lfloor j/3 \rfloor \log 2 \ge j/9$ (as $j \ge 4$ gives $j \le 6\lfloor j/3 \rfloor$ and $\log 2 \ge 2/3$), so $|\{p \in (2^j, 2^{j+1}] : p\text{ prime}\}| \le 9 \cdot 2^j / j + z^2$, and therefore
+\[
+\sum_{\substack{2^j < p \le 2^{j+1} \\ p\text{ prime}}} \frac{1}{p} \;\le\; \frac{9}{j} + 2^{-\lfloor j/3 \rfloor}.
+\]
+Summing over $4 \le j \le K$ gives $\sum_{j = 4}^{K} 9/j \le 9 \log K = 9 N \log 2 \le 9 N$ and $\sum_{j = 4}^{K} 2^{-\lfloor j/3 \rfloor} \le 3 \sum_{r = 0}^{\infty} 2^{-r} = 6$, so $\sum_{p \le 2X} p^{-1} \le 16 + 9 N + 6 \le 20 N$ (since $N \ge 4$, as $22 \le 11 N$). Multiplying by $2X$ yields $40 N X$.
+\end{proof}
+
+\begin{lemma}[{Uniform convergence of the odd squareful series}]\label{lem:sf-series}
+There exists an absolute constant $C_{\mathrm{sf}} > 0$ such that for every integer $W \ge 1$,
+\[
+\sum_{\substack{1 \le w \le W \\ w\text{ odd squareful}}} \frac{\tau(w)}{w^{3/4}} \;\le\; C_{\mathrm{sf}}.
+\]
+\end{lemma}
+
+\begin{proof}
+Every odd squareful integer $w \in [1, W]$ has prime factors in the set $\mathcal{P}_W$ of odd primes $\le W$, with $v_p(w) = 0$ or $2 \le v_p(w) \le W$, and $\tau(w) = \prod_{p \mid w} (v_p(w) + 1)$. Expanding the finite Euler product over $p \in \mathcal{P}_W$ yields
+\[
+\sum_{\substack{1 \le w \le W \\ w\text{ odd squareful}}} \frac{\tau(w)}{w^{3/4}} \;\le\; \prod_{p \in \mathcal{P}_W} \Bigl(1 + \sum_{a = 2}^{W} \frac{a + 1}{p^{3 a / 4}}\Bigr).
+\]
+For $p \ge 3$, $r = p^{-3/4} \le 3^{-3/4} < 1/2$ (as $3^3 = 27 > 16 = 2^4$), so $\sum_{a = 2}^{W} (a + 1) r^a \le r^2 \sum_{j = 0}^{\infty} (j + 3) 2^{-j} = 8 r^2 = 8 p^{-3/2}$. Using $1 + x \le e^x$ gives an upper bound $\exp\bigl(8 \sum_{n = 1}^{\infty} n^{-3/2}\bigr) < \infty$, independent of $W$.
+\end{proof}
+
+\begin{proposition}[{Uniform first moment and dyadic/squareful tail bound}]\label{prop:first-moment}
+Let $G = (q_i, a_i, U_i)_{i=1}^t$ be a good prime tuple with odd anchor $M = \prod_{i=1}^t q_i^{q_i - 2}$. There exists a constant $C_1(G) > 0$ such that for every integer $E_{\mathrm{top}} \ge 4$ and all integers $B_0, D_0, H_0 \ge 1$, the following two bounds hold:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $\displaystyle \sum_{e = 1}^{E_{\mathrm{top}}} |\mathcal{S}(2^e M)| \;\le\; C_1(G)\,E_{\mathrm{top}};$
+\item counting pairs $(e, n)$ with $1 \le e \le E_{\mathrm{top}}$ and $n = 2^{e+s} M y \in \mathcal{S}(2^e M)$ ($y = (\prod_i q_i^{b_i}) w$ odd, $\gcd(w, \prod_i q_i) = 1$, $w_2 = \mathrm{sf}(w)$) that violate at least one of $\max_i b_i \le B_0$, $w_2 \le H_0$, and $s - v_2(\tau(M y)) \le D_0$, the total number of such pairs is at most
+\[
+C_1(G)\,E_{\mathrm{top}}\,\bigl(2^{-B_0} + 2^{-D_0} + H_0^{-1/4}\bigr).
+\]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Consider any pair $(e, n)$ with $1 \le e \le E_{\mathrm{top}}$ and $n \in \mathcal{S}(2^e M)$. By Lemma~\ref{lem:cluster-param}, $n = 2^{e+s} M y$ is uniquely determined by $(e, s, y)$ with $y$ odd and $2^s y = (e + s + 1)\,\tau(M y)$. Factor $y = \bigl(\prod_{i=1}^t q_i^{b_i}\bigr) w$ with $\gcd(w, \prod_i q_i) = 1$, and decompose $w = w_2 w_1$ with $w_2 = \mathrm{sf}(w)$ (odd, squareful) and $w_1 = \mathrm{sqf}(w)$ (odd, squarefree, $\gcd(w_1, w_2) = 1$). Then
+\begin{equation}\label{eq:mom-fac}
+2^s \Bigl(\prod_{i=1}^t q_i^{b_i}\Bigr) w_2 w_1 \;=\; (e + s + 1)\,T(b, w_2)\,2^{\omega(w_1)}, \qquad T(b, w_2) \;=\; \tau(w_2) \prod_{i=1}^t (q_i - 1 + b_i).
+\end{equation}
+Write $T(b, w_2) = 2^{v_2(T(b, w_2))} T_{\mathrm{odd}}(b, w_2)$ with $T_{\mathrm{odd}}$ odd. Then $v_2(\tau(M y)) = v_2(T(b, w_2)) + \omega(w_1)$, and comparing $2$-adic valuations in \eqref{eq:mom-fac} shows $s \ge v_2(\tau(M y))$. Setting $d = s - v_2(\tau(M y)) \ge 0$, cancelling $2^{v_2(\tau(M y))}$ from \eqref{eq:mom-fac} yields
+\begin{equation}\label{eq:mom-u}
+e + s + 1 \;=\; 2^d \cdot \frac{\bigl(\prod_i q_i^{b_i}\bigr) w_2 w_1}{T_{\mathrm{odd}}(b, w_2)}.
+\end{equation}
+
+\emph{Step 1 (Range and injectivity).} Since $2^s \le (e + s + 1)\,\tau(M)$ and $e \le E_{\mathrm{top}}$, we have $e + s + 1 \le 4\,\tau(M)\,E_{\mathrm{top}}$. From \eqref{eq:mom-u}, given the quadruple $(d, b, w_2, w_1)$, the quantity $e + s + 1$ is uniquely determined, $s = d + v_2(T(b, w_2)) + \omega(w_1)$ is uniquely determined, and hence both $e = (e + s + 1) - s - 1$ and $n = 2^{e+s} M \bigl(\prod_i q_i^{b_i}\bigr) w_2 w_1$ are uniquely recovered. Thus the assignment $(e, n) \mapsto (d, b, w_2, w_1)$ is injective.
+
+\emph{Step 2 (Counting $w_1$ for fixed $(d, b, w_2)$).} Set $P_q = \prod_i q_i^{b_i}$ and $g = \gcd(P_q w_2, T_{\mathrm{odd}}(b, w_2))$. Integrality of \eqref{eq:mom-u} requires $(T_{\mathrm{odd}}(b, w_2)/g) \mid w_1$, and writing $w_1 = (T_{\mathrm{odd}}(b, w_2)/g)\,r$ transforms $e + s + 1 \le 4\,\tau(M)\,E_{\mathrm{top}}$ into
+\[
+r \;\le\; \frac{4\,\tau(M)\,E_{\mathrm{top}}\,g}{2^d\,P_q w_2} \;\le\; \frac{4\,\tau(M)\,E_{\mathrm{top}}\,T(b, w_2)}{2^d\,P_q w_2}.
+\]
+Note moreover that because $r \ge 1$, every contributing triple $(d, b, w_2)$ satisfies $w_2 / \tau(w_2) \le 4\,\tau(M)\,E_{\mathrm{top}} \prod_i q_i$, and since $\tau(w_2) \le 2\sqrt{w_2}$ this forces $w_2 \le W_{\mathrm{top}} = \bigl(8\,\tau(M)\,E_{\mathrm{top}} \prod_i q_i\bigr)^2$ (and similarly $q_i^{b_i}/(q_i - 1 + b_i)$ caps every $b_i$). Consequently, for each fixed $(d, b, w_2)$, the number of valid choices of $w_1$ is at most
+\begin{equation}\label{eq:mom-wt}
+4\,\tau(M)\,E_{\mathrm{top}} \cdot 2^{-d} \cdot \frac{\tau(w_2)}{w_2} \cdot \prod_{i=1}^t \frac{q_i - 1 + b_i}{q_i^{b_i}}.
+\end{equation}
+
+\emph{Step 3 (Summing the weight \eqref{eq:mom-wt}).} Since each $q_i \ge 5$, we have $\frac{q_i - 1 + b}{q_i^b} \le q_i \cdot 2^{-b}$ for every $b \ge 0$ (verified directly at $b = 0, 1$, and for $b \ge 2$ since $q_i - 1 + b \le q_i (b + 1)$ and $(b + 1) 2^b \le 5^b \le q_i^b$). Thus
+\[
+\sum_{b = 0}^{\infty} \frac{q_i - 1 + b}{q_i^b} \;\le\; 2 q_i, \qquad \sum_{b > B_0} \frac{q_i - 1 + b}{q_i^b} \;\le\; 2 q_i \cdot 2^{-B_0}.
+\]
+Likewise $\sum_{d = 0}^{\infty} 2^{-d} = 2$ and $\sum_{d > D_0} 2^{-d} = 2 \cdot 2^{-D_0}$. For the odd squareful factor, since $w_2 \ge 1$ gives $w_2^{-1} \le w_2^{-3/4}$ and $w_2 > H_0$ gives $w_2^{-1} = w_2^{-1/4} w_2^{-3/4} \le H_0^{-1/4} w_2^{-3/4}$, Lemma~\ref{lem:sf-series} yields
+\[
+\sum_{\substack{1 \le w_2 \le W_{\mathrm{top}} \\ w_2\text{ odd squareful}}} \frac{\tau(w_2)}{w_2} \;\le\; C_{\mathrm{sf}}, \qquad \sum_{\substack{H_0 < w_2 \le W_{\mathrm{top}} \\ w_2\text{ odd squareful}}} \frac{\tau(w_2)}{w_2} \;\le\; C_{\mathrm{sf}}\,H_0^{-1/4}.
+\]
+Multiplying these geometric and squareful sums proves both (1) and (2) with $C_1(G) = 8(t + 1)\,\tau(M)\,C_{\mathrm{sf}} \prod_{i=1}^t (2 q_i)$.
+\end{proof}
+
+\subsection{Doubly exponential Paley--Zygmund selection: proof of Theorem~\ref{thm:infinite}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:infinite} and Corollary~\ref{cor:main}]
+For $k = 0$, Theorem~\ref{thm:infinite} is Proposition~\ref{prop:empty}. Fix now an integer $k \ge 1$ and an arbitrary threshold $C_0 \ge 0$; we construct an integer $c > C_0$ with $|\mathcal{S}(c)| = k$ (which implies $\{c \ge 1 : |\mathcal{S}(c)| = k\}$ is infinite).
+
+Set $t = 20 k \ge 20$ and apply Proposition~\ref{prop:good-tuple} to obtain a good prime tuple $G = (q_i, a_i, U_i)_{i=1}^t$ with odd anchor $M = \prod_{i=1}^t q_i^{q_i - 2}$, forbidden product $P_{\mathrm{forb}} = 6 \prod_i q_i \prod_i U_i$, weight cap $A_{\max} = 1 + \sum_{i=1}^t (a_i + \omega(U_i))$, and prime sum $Q_{\mathrm{sum}} = \sum_{i=1}^t q_i$. Let $X_0(G)$ and $C_1(G)$ be the constants from Lemma~\ref{lem:sqf-density} and Proposition~\ref{prop:first-moment}.
+
+Choose a large integer $N$ (exponentially harmless relative to $M, Q_{\mathrm{sum}}, A_{\max}, X_0(G), C_1(G), C_0$) and define the scale parameters:
+\[
+\begin{gathered}
+K = 2^N, \qquad X = 2^K = 2^{2^N}, \qquad R_0 = K, \qquad B_0 = N, \qquad D_0 = N, \qquad H_0 = 2^{4 N}, \\
+m = 4(M + Q_{\mathrm{sum}} N + 4 N + 2), \qquad S_{\max} = R_0 m + 2 K + M + 20, \\
+S_{\mathrm{off}} = A_{\max} + 2 K + 4, \qquad Z = 2^{2^{\lfloor N/2 \rfloor}}.
+\end{gathered}
+\]
+Notice the clean three-tier hierarchy $K = 2^N \ll Z = 2^{2^{\lfloor N/2 \rfloor}} \ll X = 2^{2^N}$: in particular, $m = O_G(N)$, $R_0 m = O_G(N \cdot 2^N) \ll Z$, $S_{\max} = O_G(N \cdot 2^N) \ll Z$, and $Z^{4 N} = 2^{4 N \cdot 2^{\lfloor N/2 \rfloor}} \ll X^{1/4}$.
+
+\emph{Step 1 (Lower bound on the singleton-rich set $\mathcal{G}$).} Let $\mathcal{U}$ denote the set of squarefree integers $u \in (X + S_{\mathrm{off}}, 2X]$ satisfying $\gcd(u, P_{\mathrm{forb}}) = 1$. By Lemma~\ref{lem:sqf-density}, $|\mathcal{U}| \ge X/5$. Every $u \in \mathcal{U}$ has $\omega(u) \le \log_2 u \le K + 1$, so for each $j \in \{1, \dots, t\}$ the shift $s_j(u) = a_j + \omega(U_j) + \omega(u)$ satisfies $s_j(u) + 1 < S_{\mathrm{off}}$ and $s_j(u) \le S_{\max}$, placing $e_j(u) = u - s_j(u) - 1$ inside $[X, 2X]$. Define
+\[
+c_j(e) \;=\; |\{u \in \mathcal{U} : e_j(u) = e\}|, \qquad g(e) \;=\; \sum_{j=1}^t c_j(e) \qquad (e \in [X, 2X]).
+\]
+For any fixed $e \in [X, 2X]$, the pairs $(j, u)$ with $u \in \mathcal{U}$ and $e_j(u) = e$ map \emph{injectively} into the set of singleton shifts $\{s \in [0, S_{\max}] : |\mathcal{C}_s(e, M)| = 1\}$ via $(j, u) \mapsto s_j(u)$: first, $|\mathcal{C}_{s_j(u)}(e, M)| = 1$ by Proposition~\ref{prop:singleton} since $u = e + s_j(u) + 1$; second, if $s_j(u) = s_{j'}(u')$, then $u = e + s_j(u) + 1 = u'$, whence $a_j + \omega(U_j) = a_{j'} + \omega(U_{j'})$, which forces $j = j'$ by the superincreasing property. Therefore every $e \in [X, 2X]$ has at least $g(e)$ singleton shift clusters in $[0, S_{\max}]$.
+
+Summing over $e \in [X, 2X]$ gives the first moment
+\[
+S_1 \;=\; \sum_{e = X}^{2X} g(e) \;=\; t\,|\mathcal{U}| \;\ge\; \frac{t X}{5} \;=\; 4 k X.
+\]
+For the second moment, fix $j$ and count pairs $(u, v) \in \mathcal{U}^2$ with $e_j(u) = e_j(v)$, i.e., $u - \omega(u) = v - \omega(v)$. Grouping by $w = \max(u, v) \in \mathcal{U}$, any $u < w$ with $u - \omega(u) = w - \omega(w)$ satisfies $1 \le w - u = \omega(w) - \omega(u) \le \omega(w)$, giving at most $\omega(w)$ choices of $u < w$ and hence at most $1 + 2\omega(w)$ pairs with maximum $w$. Applying Lemma~\ref{lem:omega-moment} gives
+\[
+\sum_{e = X}^{2X} c_j(e)^2 \;\le\; \sum_{w = 1}^{2X} (1 + 2\omega(w)) \;\le\; 2X + 80 N X \;\le\; 82 N X,
+\]
+and Cauchy--Schwarz across $j \in \{1, \dots, t\}$ yields
+\[
+S_2 \;=\; \sum_{e = X}^{2X} g(e)^2 \;\le\; t \sum_{j=1}^t \sum_{e = X}^{2X} c_j(e)^2 \;\le\; 82\,t^2 N X.
+\]
+Let $\mathcal{G} = \{e \in [X, 2X] : g(e) \ge k\}$. On $[X, 2X] \setminus \mathcal{G}$ we have $g(e) \le k$, contributing at most $k(X + 1) \le 2 k X \le \frac{1}{2} S_1$, so $\sum_{e \in \mathcal{G}} g(e) \ge \frac{1}{2} S_1 \ge 2 k X$. By Cauchy--Schwarz,
+\[
+|\mathcal{G}| \;\ge\; \frac{\bigl(\sum_{e \in \mathcal{G}} g(e)\bigr)^2}{S_2} \;\ge\; \frac{4 k^2 X^2}{82 \cdot (20 k)^2 N X} \;=\; \frac{X}{8200\,N} \;\ge\; \frac{X}{100000\,N}.
+\]
+
+\emph{Step 2 (Upper bounds on the four bad sets).} Inside $[X, 2X]$, define:
+\begin{itemize}[leftmargin=1.8em]
+\item $\mathcal{B}_1 = \{e \in [X, 2X] : |\mathcal{S}(2^e M)| > R_0\}$;
+\item $\mathcal{B}_2 = \{e \in [X, 2X] : \exists\, (s, y)\text{ solving }2^s y = (e + s + 1)\tau(M y)\text{ with }\max_i b_i > B_0\text{ or }w_2 > H_0\text{ or }s - v_2(\tau(M y)) > D_0\}$;
+\item $\mathcal{B}_3 = \{e \in [X, 2X] : \exists\, u \in [e - R_0 m, e + S_{\max} + 1],\; \exists\, z \ge Z\text{ prime with }z^2 \mid u\}$;
+\item $\mathcal{B}_4 = \{e \in [X, 2X] \setminus \mathcal{B}_2 : \exists\, (s, y)\text{ solving }2^s y = (e + s + 1)\tau(M y)\text{ such that }e + s + 1\text{ has no prime factor }\ge Z\}$.
+\end{itemize}
+
+We bound each in turn for $N$ sufficiently large:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item By Markov's inequality and Proposition~\ref{prop:first-moment}(1) with $E_{\mathrm{top}} = 2X$, $|\mathcal{B}_1| \le \frac{2 C_1(G)}{2^N}\,X < \frac{X}{500000\,N}$.
+\item By Proposition~\ref{prop:first-moment}(2) with $E_{\mathrm{top}} = 2X$, $B_0 = D_0 = N$, and $H_0 = 2^{4N}$ (so $H_0^{-1/4} = 2^{-N}$), $|\mathcal{B}_2| \le \frac{6 C_1(G)}{2^N}\,X < \frac{X}{500000\,N}$.
+\item Every $u$ arising in $\mathcal{B}_3$ lies in $(0, 3X]$ and is divisible by $z^2$ for some prime $Z \le z \le \sqrt{3X}$; the number of such $u$ is at most $\sum_{Z \le z \le \sqrt{3X}} (3X/z^2 + 1) \le 4X/(Z - 1) + \sqrt{3X}$. Each such $u$ belongs to $[e - R_0 m, e + S_{\max} + 1]$ for at most $W_{\mathrm{len}} = R_0 m + S_{\max} + 2 = O_G(N \cdot 2^N)$ values of $e$. Since $Z = 2^{2^{\lfloor N/2 \rfloor}}$ and $\sqrt{3X} \le 2 \cdot 2^{K/2}$, we obtain $|\mathcal{B}_3| \le (4X/(Z - 1) + \sqrt{3X}) W_{\mathrm{len}} < \frac{X}{500000\,N}$.
+\item Let $e \in \mathcal{B}_4$, witnessed by $(s, y)$ with $2^s y = u\,\tau(M y)$ ($u = e + s + 1 \le 3X$) and decomposition $y = P_q w_2 w_1$ ($P_q = \prod_i q_i^{b_i}$, $w_2 = \mathrm{sf}(w)$, $w_1 = \mathrm{sqf}(w)$) satisfying \eqref{eq:mom-u}. Because $e \notin \mathcal{B}_2$, we have $0 \le b_i \le N$, $1 \le w_2 \le H_0 = 2^{4N}$, and $0 \le d = s - v_2(\tau(M y)) \le N$, so $2^d P_q w_2 \le 2^N \cdot 2^{Q_{\mathrm{sum}} N} \cdot 2^{4N} \le Z = 2^{2^{\lfloor N/2 \rfloor}}$. From \eqref{eq:mom-u}, $2^d P_q w_2 w_1 = u\,T_{\mathrm{odd}}(b, w_2) \ge u > X$, whence $w_1 \ge X / Z = 2^{2^N - 2^{\lfloor N/2 \rfloor}} \ge 2^{2^{N - 1}}$. By assumption, $u$ has no prime factor $\ge Z$, and $T_{\mathrm{odd}}(b, w_2) \le w_2 \prod_i (q_i + N) < Z$, so every prime factor of the squarefree integer $w_1 = \prod_{p \mid w_1} p$ satisfies $p < Z = 2^{2^{\lfloor N/2 \rfloor}}$. Consequently $2^{2^{N - 1}} \le w_1 \le Z^{\omega(w_1)} = 2^{2^{\lfloor N/2 \rfloor}\,\omega(w_1)}$, yielding $\omega(w_1) \ge 2^{N - 1 - \lfloor N/2 \rfloor}$. Since every prime $p \mid w_1$ divides $u\,T_{\mathrm{odd}}(b, w_2)$ and $\omega(T_{\mathrm{odd}}(b, w_2)) \le \log_2 T_{\mathrm{odd}}(b, w_2) = O_G(N)$, subtracting those at most $O_G(N)$ primes leaves at least $R = 2^{\lfloor N/4 \rfloor}$ distinct primes dividing $u$, and therefore $\tau(u) \ge 2^R$. Thus $u$ belongs to $\mathcal{H} = \{u \in [1, 3X] : \tau(u) \ge 2^R\}$. By the elementary Dirichlet divisor-sum bound $\sum_{u = 1}^{W} \tau(u) = \sum_{d = 1}^{W} \lfloor W/d \rfloor \le W(1 + \log W)$ and Markov's inequality,
+\[
+|\mathcal{H}| \;\le\; \frac{3X\,(1 + \log(3X))}{2^R} \;\le\; \frac{6 K X}{2^{2^{\lfloor N/4 \rfloor}}}.
+\]
+\end{enumerate}
+Each $u \in \mathcal{H}$ arises as $e + s + 1$ for at most $S_{\max} + 2$ values of $e \in \mathcal{B}_4$, and since $6 K (S_{\max} + 2) \cdot 500000 N = O_G(N^2 \cdot 2^{3N}) < 2^{2^{\lfloor N/4 \rfloor}}$, we conclude $|\mathcal{B}_4| \le (S_{\max} + 2)\,|\mathcal{H}| < \frac{X}{500000\,N}$.
+
+\emph{Step 3 (Verification of Proposition~\ref{prop:deletion} and conclusion).} Since $|\mathcal{B}_1| + |\mathcal{B}_2| + |\mathcal{B}_3| + |\mathcal{B}_4| < \frac{4}{5} \frac{X}{100000\,N} < |\mathcal{G}|$, pick $e \in \mathcal{G} \setminus (\mathcal{B}_1 \cup \mathcal{B}_2 \cup \mathcal{B}_3 \cup \mathcal{B}_4)$. Then:
+\begin{itemize}[leftmargin=1.8em]
+\item $|\mathcal{S}(2^e M)| \le R_0$ (as $e \notin \mathcal{B}_1$) and $R_0 m < X \le e$;
+\item hypotheses 5.4(2)--(3) hold directly from the parameter choices;
+\item for every solution $2^s y = (e + s + 1)\,\tau(M y)$, since $e \notin \mathcal{B}_2$ we have $b_i \le N$ and $w_2 \le 2^{4N}$, so by Lemma~\ref{lem:sf}(3)
+\[
+\mathrm{sf}(M y) \;\le\; M \Bigl(\prod_{i=1}^t q_i^{b_i}\Bigr) w_2 \;\le\; 2^M \cdot 2^{Q_{\mathrm{sum}} N} \cdot 2^{4 N} \;<\; 2^{m/4},
+\]
+\end{itemize}
+giving $\mathrm{sf}(M y)^4 \le 2^m$ (hypothesis 5.4(4));
+\begin{itemize}[leftmargin=1.8em]
+\item hypothesis 5.4(5) holds because $e \notin \mathcal{B}_2 \cup \mathcal{B}_4$;
+\item hypothesis 5.4(6) holds because $e \notin \mathcal{B}_3$;
+\item hypothesis 5.4(7) holds because $e \in \mathcal{G}$ gives $g(e) \ge k$.
+\end{itemize}
+
+Applying Proposition~\ref{prop:deletion} produces $c \ge 2^{e - R_0 m}$ with $|\mathcal{S}(c)| = k$. Since $e - R_0 m > C_0$, we have $c > 2^{C_0} > C_0$, completing the proof of Theorem~\ref{thm:infinite}; Corollary~\ref{cor:main} follows immediately.
+\end{proof}
+
+
+
+\section{Explicit Small-$k$ Witnesses Including $k = 8, 9, 10, 11$}\label{sec:explicit}
+
+Although Theorem~\ref{thm:infinite} uses $t = 20 k$ and doubly exponential scales to obtain effortless uniform tail dominance for all $k \ge 1$, the underlying bistable-anchor and Fermat-exponent cluster-pruning mechanism operates already for a \emph{three}-prime superincreasing tuple and modest exponents, yielding concrete positive integers $c$ with $f(c) = 8, 9, 10, 11$ (extending explicit witnesses beyond $g(7) = 27599616$ \cite{Johnson2012,Tong2024}).
+
+Take the three primes $(q_1, q_2, q_3) = (17, 1217, 40961)$:
+\[
+17 - 1 = 2^4 \cdot 1, \qquad 1217 - 1 = 2^6 \cdot 19, \qquad 40961 - 1 = 2^{13} \cdot 5,
+\]
+with odd squarefree pairwise coprime parts $(U_1, U_2, U_3) = (1, 19, 5)$ and superincreasing weights $(a_i + \omega(U_i))_{i=1}^3 = (4, 7, 14)$. Define the odd anchor $M_3 = 17^{15} \cdot 1217^{1215} \cdot 40961^{40959}$ and base exponent $e = 50060$, setting $c_{11} = 2^{50060}\,M_3$. Exact solution of $\prod_p p^{b_p} = \prod_p (e_p + b_p + 1)$ over all prime-exponent increments $(b_p)_{p}$ verifies that $\mathcal{S}(c_{11})$ consists of precisely $11$ solutions, occupying $11$ distinct singleton shift clusters $s \in \{2, 7, 8, 10, 12, 13, 14, 19, 20, 23, 26\}$:
+\begin{itemize}[leftmargin=1.8em]
+\item $s = 2$: $n/c_{11} = 2^2 \cdot 13 \cdot 17 \cdot 1217 \cdot 3851 \cdot 40961$ (with $e + s + 1 = 50063 = 13 \cdot 3851$);
+\item $s = 7$: $n/c_{11} = 2^7 \cdot 1217 \cdot 12517 \cdot 40961$ (with $e + s + 1 = 50068 = 4 \cdot 12517$);
+\item $s = 8$: $n/c_{11} = 2^8 \cdot 17 \cdot 19 \cdot 40961 \cdot 50069$ (with $e + s + 1 = 50069$, prime);
+\item $s = 10$: $n/c_{11} = 2^{10} \cdot 7 \cdot 17 \cdot 19 \cdot 23 \cdot 311 \cdot 40961$ (with $e + s + 1 = 50071 = 7 \cdot 23 \cdot 311$);
+\item $s = 12$: $n/c_{11} = 2^{12} \cdot 3^2 \cdot 19 \cdot 16691 \cdot 40961$ (with $e + s + 1 = 50073 = 3 \cdot 16691$);
+\item $s = 13$: $n/c_{11} = 2^{13} \cdot 19 \cdot 25037 \cdot 40961$ (with $e + s + 1 = 50074 = 2 \cdot 25037$);
+\item $s = 14$: $n/c_{11} = 2^{14} \cdot 5^4 \cdot 17 \cdot 1217 \cdot 2003$ (with $e + s + 1 = 50075 = 5^2 \cdot 2003$);
+\item $s = 19$: $n/c_{11} = 2^{19} \cdot 3^2 \cdot 5^2 \cdot 17 \cdot 313 \cdot 1217$ (with $e + s + 1 = 50080 = 2^5 \cdot 5 \cdot 313$);
+\item $s = 20$: $n/c_{11} = 2^{20} \cdot 5 \cdot 61 \cdot 821 \cdot 1217$ (with $e + s + 1 = 50081 = 61 \cdot 821$);
+\item $s = 23$: $n/c_{11} = 2^{23} \cdot 3^2 \cdot 5 \cdot 17 \cdot 19^2 \cdot 659$ (with $e + s + 1 = 50084 = 4 \cdot 19 \cdot 659$);
+\item $s = 26$: $n/c_{11} = 2^{26} \cdot 5 \cdot 19 \cdot 50087$ (with $e + s + 1 = 50087$, prime).
+\end{itemize}
+
+Applying the Fermat-exponent deletion operator $c \mapsto (z_s^{15}/2^4)\,c$ ($m = 4$, $2^m - 1 = 15$, ratio $17/32$) successively at the private primes $z_{26} = 50087$, $z_8 = 50069$, and $z_{13} = 25037$ produces zero parasitic solutions at each step and gives exact multiplicities $f(c_{10}) = 10$, $f(c_9) = 9$, and $f(c_8) = 8$, providing explicit upper bounds on $g(8), g(9), g(10), g(11)$ in OEIS A051522. (Table~\ref{tab:witnesses} records the resulting witnesses alongside $g(0), \dots, g(7)$; note that this computational table is purely illustrative, Theorem~\ref{thm:infinite} and Corollary~\ref{cor:main} are proved unconditionally for all $k \ge 0$ without relying on it; see Section~\ref{sec:formal} and Table~\ref{tab:formalization}.)
+
+\begin{table}[htbp]
+\centering
+\caption{Known least witnesses $g(k)$ for $0 \le k \le 7$ and explicit Fermat-deletion witnesses $c_k$ with $f(c_k) = k$ for $8 \le k \le 11$, where $M_3 = 17^{15} \cdot 1217^{1215} \cdot 40961^{40959}$.}
+\label{tab:witnesses}
+\small
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{@{}rll@{}}
+\hline
+$k$ & Witness $c$ with $f(c) = k$ & Status \\
+\hline
+$0$ & $18 = 2 \cdot 3^2$ & Least ($g(0)$, Wilson~\cite{Wilson1999}) \\
+$1$ & $4 = 2^2$ & Least ($g(1)$, Wilson~\cite{Wilson1999}) \\
+$2$ & $1$ & Least ($g(2)$, Wilson~\cite{Wilson1999}) \\
+$3$ & $3$ & Least ($g(3)$, Wilson~\cite{Wilson1999}) \\
+$4$ & $11264 = 2^{10} \cdot 11$ & Least ($g(4)$, Wilson~\cite{Wilson1999}) \\
+$5$ & $64000 = 2^9 \cdot 5^3$ & Least ($g(5)$, Wilson~\cite{Wilson1999}) \\
+$6$ & $82944 = 2^{10} \cdot 3^4$ & Least ($g(6)$, Wilson~\cite{Wilson1999}) \\
+$7$ & $27599616 = 2^8 \cdot 3^4 \cdot 11^3$ & Least ($g(7)$, Johnson~\cite{Johnson2012}) \\
+$8$ & $2^{50048}\,M_3 \cdot 25037^{15} \cdot 50069^{15} \cdot 50087^{15}$ & Explicit witness ($g(8) \le c_8$) \\
+$9$ & $2^{50052}\,M_3 \cdot 50069^{15} \cdot 50087^{15}$ & Explicit witness ($g(9) \le c_9$) \\
+$10$ & $2^{50056}\,M_3 \cdot 50087^{15}$ & Explicit witness ($g(10) \le c_{10}$) \\
+$11$ & $2^{50060}\,M_3$ & Explicit witness ($g(11) \le c_{11}$) \\
+\hline
+\end{tabular}
+\end{table}
+
+
+
+\section{Formal Verification in Lean 4}\label{sec:formal}
+
+All definitions, auxiliary lemmas (including the dyadic Selberg $\lambda^2$ sieve in arithmetic progressions, the shifted-prime good-tuple construction from Mathlib's Dirichlet $L$-series lower bound \leandecl{ArithmeticFunction.\allowbreak vonMangoldt.\allowbreak LSeries\_\allowbreak residueClass\_\allowbreak lower\_\allowbreak bound}, the universal Fermat-exponent squareful obstruction, exact singleton shift-cluster rigidity, inductive zero-parasite Fermat-exponent cluster deletion, the uniform odd squareful Euler-product bound, the first-moment and tail injection, and the doubly exponential Paley--Zygmund selection), and the main theorems have been completely formalized and machine-checked in Lean 4 against Mathlib without any unproven assumptions and using exclusively the standard foundational axioms \texttt{propext}, \texttt{Classical.\allowbreak choice}, and \texttt{Quot.\allowbreak sound} (with \leandecl{Mathoverflow467751.\allowbreak finite\_\allowbreak solutions} and \leandecl{Mathoverflow467751.\allowbreak two\_\allowbreak pow\_\allowbreak lt\_\allowbreak squarefulPart\_\allowbreak pow\_\allowbreak four} verified individually as well).
+
+\begin{table}[htbp]
+\centering
+\caption{Exported definitions and theorems in \texttt{Mathoverflow467751.lean}.}
+\label{tab:formalization}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.39\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}r@{}}
+\hline
+Mathematical object or result & Lean~4 declaration & Line \\
+\hline
+Solution fiber $\mathcal{S}(c)$ & \leandecl{Mathoverflow467751.\allowbreak solutions} & 59 \\
+Squareful part $\mathrm{sf}(n)$ & \leandecl{Mathoverflow467751.\allowbreak squarefulPart} & 63 \\
+Proposition~\ref{prop:finite} (finiteness of $\mathcal{S}(c)$) & \leandecl{Mathoverflow467751.\allowbreak finite\_\allowbreak solutions} & 169 \\
+Theorem~\ref{thm:fermat-sf} (Fermat-exponent obstruction) & \leandecl{Mathoverflow467751.\allowbreak two\_\allowbreak pow\_\allowbreak lt\_\allowbreak squarefulPart\_\allowbreak pow\_\allowbreak four} & 756 \\
+Theorem~\ref{thm:infinite} (infinitely many $c$ with $|\mathcal{S}(c)| = k$) & \leandecl{Mathoverflow467751.\allowbreak infinite\_\allowbreak solutions\_\allowbreak ncard\_\allowbreak eq} & 8778 \\
+Corollary~\ref{cor:main} (resolution of MathOverflow 467751) & \leandecl{Mathoverflow467751.\allowbreak mathoverflow\_\allowbreak 467751} & 8976 \\
+\hline
+\end{tabular}
+\end{table}
+
+The formalization depends solely on five selective Mathlib modules:
+\begin{itemize}[leftmargin=1.8em]
+\item \leandecl{Mathlib.\allowbreak Data.\allowbreak Nat.\allowbreak Factorization.\allowbreak Basic} and \leandecl{Mathlib.\allowbreak Data.\allowbreak Nat.\allowbreak Squarefree},
+\item \leandecl{Mathlib.\allowbreak Data.\allowbreak Set.\allowbreak Card}, \leandecl{Mathlib.\allowbreak NumberTheory.\allowbreak Divisors}, and \leandecl{Mathlib.\allowbreak NumberTheory.\allowbreak LSeries.\allowbreak PrimesInAP}.
+\end{itemize} The problem is attributed to Lingling Tong (MathOverflow Question 467751, posed and revised March 26, 2024 \cite{Tong2024}), building on the sequences OEIS A051521 and OEIS A051522 introduced by David W. Wilson on December 11, 1999 \cite{Wilson1999}, within AMS Subject Classification 11.
+\begin{thebibliography}{16}
+
+\bibitem{Colton1999}
+S.~Colton,
+\emph{Refactorable numbers---a machine invention},
+J. Integer Seq. \textbf{2} (1999), Article~99.1.2,
+\url{https://cs.uwaterloo.ca/journals/JIS/colton/joisol.html}.
+
+\bibitem{Dirichlet1837}
+P.~G.~L. Dirichlet,
+\emph{Beweis des Satzes, dass jede unbegrenzte arithmetische Progression, deren erstes Glied und Differenz ganze Zahlen ohne gemeinschaftlichen Factor sind, unendlich viele Primzahlen enth\"alt},
+Abh. K\"onigl. Preuss. Akad. Wiss. Berlin (1837), 45--81.
+
+\bibitem{Elemer1998}
+L.~Elemer,
+\emph{Sequence A036762: The integer values of $x/d(x)$ in order of magnitude of $x$ in A033950},
+The On-Line Encyclopedia of Integer Sequences, OEIS Foundation Inc.,
+\url{https://oeis.org/A036762}.
+
+\bibitem{Ford1998}
+K.~Ford,
+\emph{The distribution of totients},
+Ramanujan J. \textbf{2} (1998), no.~1--2, 67--151,
+doi:\allowbreak\texttt{10.1023/\allowbreak A:1009761909132}.
+
+\bibitem{Ford1999}
+K.~Ford,
+\emph{The number of solutions of $\varphi(x) = m$},
+Ann. of Math.~(2) \textbf{150} (1999), no.~1, 283--311,
+doi:\allowbreak\texttt{10.2307/\allowbreak 121103}.
+
+\bibitem{HalberstamRichert1974}
+H.~Halberstam and H.-E. Richert,
+\emph{Sieve Methods},
+London Mathematical Society Monographs, no.~4,
+Academic Press, London--New York, 1974.
+
+\bibitem{Johnson2012}
+D.~Johnson,
+\emph{Comment and term $a(7) = 27599616$ in OEIS A051522} (September~29, 2012),
+The On-Line Encyclopedia of Integer Sequences,
+\url{https://oeis.org/A051522}.
+
+\bibitem{KennedyCooper1990}
+R.~E. Kennedy and C.~N. Cooper,
+\emph{Tau numbers, natural density, and Hardy and Wright's theorem~437},
+Internat. J. Math. Math. Sci. \textbf{13} (1990), no.~2, 383--386,
+doi:\allowbreak\texttt{10.1155/\allowbreak S0161171290000576}.
+
+\bibitem{Mirsky1949}
+L.~Mirsky,
+\emph{The number of representations of an integer as the sum of a prime and a $k$-free integer},
+Amer. Math. Monthly \textbf{56} (1949), no.~1, 17--19,
+doi:\allowbreak\texttt{10.2307/\allowbreak 2305811}.
+
+\bibitem{OEISA033950}
+OEIS Foundation Inc.,
+\emph{Sequence A033950: Refactorable numbers (also known as tau numbers)},
+The On-Line Encyclopedia of Integer Sequences,
+\url{https://oeis.org/A033950}.
+
+\bibitem{Schinzel1956}
+A.~Schinzel,
+\emph{Sur l'\'equation $\varphi(x) = m$},
+Elem. Math. \textbf{11} (1956), 75--78
+(reporting the conjecture of W.~Sierpi\'nski,
+\emph{Sur une propri\'et\'e de la fonction $\varphi(n)$},
+Publ. Math. Debrecen \textbf{4} (1956), 184--185).
+
+\bibitem{Selberg1947}
+A.~Selberg,
+\emph{On an elementary method in the theory of primes},
+Norske Vid. Selsk. Forh. Trondheim \textbf{19} (1947), no.~18, 64--67.
+
+\bibitem{Spiro1985}
+C.~A. Spiro,
+\emph{How often is the number of divisors of $n$ a divisor of $n$?},
+J. Number Theory \textbf{21} (1985), no.~1, 81--100,
+doi:\allowbreak\texttt{10.1016/\allowbreak 0022-314X(85)90012-5}.
+
+\bibitem{Tong2024}
+L.~Tong,
+\emph{Do all nonnegative integers appear in A051521?},
+MathOverflow Question~467751, asked and edited March~26, 2024,
+\url{https://mathoverflow.net/questions/467751}.
+
+\bibitem{Wilson1999}
+D.~W. Wilson,
+\emph{Sequences A051521 and A051522} (December~11, 1999),
+including comment by J.~Song on A051521 (November~25, 2018),
+The On-Line Encyclopedia of Integer Sequences,
+\url{https://oeis.org/A051521} and \url{https://oeis.org/A051522}.
+
+\bibitem{Zelinsky2002}
+J.~Zelinsky,
+\emph{Tau numbers: a partial proof of a conjecture and other results},
+J. Integer Seq. \textbf{5} (2002), Article~02.2.8,
+\url{https://cs.uwaterloo.ca/journals/JIS/VOL5/Zelinsky/zelinsky9.html}.
+
+\end{thebibliography}
+
+\end{document}

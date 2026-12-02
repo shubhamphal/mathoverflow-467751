@@ -1,0 +1,120 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Every Nonnegative Integer Is a Divisor-Quotient Multiplicity (MathOverflow 467751, OEIS A051521/A051522)"
+  description: >-
+    Unconditional, completely self-contained Lean 4 affirmative resolution of
+    MathOverflow question 467751 (Lingling Tong, March 26, 2024) on the range of
+    David W. Wilson's divisor-quotient multiplicity sequence OEIS A051521 and
+    totality of its least-inverse sequence OEIS A051522 (December 11, 1999),
+    with companion AMS LaTeX paper in paper/mathoverflow_467751.tex. Proves that
+    for every nonnegative integer k there exist infinitely many positive
+    integers c for which the equation n = c * tau(n) (with tau(n) the number of
+    positive divisors of n) has exact positive-integer solution count k
+    (Mathoverflow467751.infinite_solutions_ncard_eq and
+    Mathoverflow467751.mathoverflow_467751), together with finiteness of all
+    fibers (Mathoverflow467751.finite_solutions) and a universal Fermat-exponent
+    squareful obstruction proving 2^m < squarefulPart(A)^4 whenever
+    2^(m+1) * B * tau(A) = (2^m + 1) * A * tau(B) for m >= 1 and odd A, B
+    (Mathoverflow467751.two_pow_lt_squarefulPart_pow_four).
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.NT"]
+  msc2020: ["11A25", "11N36", "11N13", "11N25"]
+
+sources:
+  - title: "Every Nonnegative Integer Is a Divisor-Quotient Multiplicity"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_467751.tex"
+    relationship: "other"
+    note: "Complete, self-contained unconditional proof that every nonnegative integer k appears infinitely often in OEIS A051521 (establishing totality of OEIS A051522 and answering MathOverflow question 467751) via a dyadic Selberg sieve and Dirichlet L-series construction of superincreasing shifted-odd-squarefree prime tuples, doubly exponential Paley-Zygmund selection, a universal Fermat-exponent squareful obstruction, and zero-parasite sequential Fermat-exponent cluster deletion (with explicit witnesses for k = 8, 9, 10, 11), accompanied by paper/mathoverflow_467751.tex and paper/mathoverflow_467751.pdf."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Do all nonnegative integers appear in A051521?"
+    contributors:
+      - name: "Lingling Tong"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/467751"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/467751"
+    relationship: "background"
+    note: "Original MathOverflow question 467751 posed by Lingling Tong on March 26, 2024 (edited March 26, 2024), asking whether every nonnegative integer appears in OEIS A051521 (and hence appears infinitely often)."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+  - title: "Sequences A051521 (number of solutions to x = n * d(x)) and A051522 (smallest m having n solutions to x = m * d(x))"
+    contributors:
+      - name: "David W. Wilson"
+        role: "problem-proposer"
+    id: "https://oeis.org/A051521"
+    type: "web post"
+    location: "https://oeis.org/A051521; https://oeis.org/A051522"
+    relationship: "background"
+    note: "OEIS sequences A051521 and A051522 introduced by David W. Wilson on December 11, 1999 (extended to a(7) = 27599616 by Donovan Johnson on September 29, 2012, and with infinitude of zeros noted by Jianing Song on November 25, 2018)."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+
+environment:
+  language: "lean4"
+  language_version: "leanprover/lean4:v4.35.0-rc2"
+  build_command: "lake build"
+  dependencies:
+    - name: "mathlib"
+      url: "https://github.com/leanprover-community/mathlib4"
+      version: "v4.35.0-rc2"
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system discovering the universal Fermat-exponent squareful obstruction, superincreasing bistable prime-tuple singleton-cluster rigidity, zero-parasite sequential Fermat-exponent cluster deletion, and doubly exponential Paley-Zygmund selection (along with explicit witnesses for k = 8, 9, 10, 11), and formalizing the entire proof including the dyadic Selberg sieve in Mathoverflow467751.lean with independent referee and comparator verification and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 3 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 467751 (Lingling Tong, 2024) and OEIS A051521/A051522 (David W. Wilson, 1999); formalized in a single 9,010-line module over 5 selective non-deprecated Mathlib imports without sorry, custom axioms, computational reflection, or heartbeat overrides."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered and formalized the proof in Mathoverflow467751.lean and authored paper/mathoverflow_467751.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and official comparator against a 43-line pure-Mathlib Challenge.lean across all four exported theorems (zero sorry, zero computational reflection, zero heartbeat overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim statement-fidelity audit against MathOverflow question 467751 and OEIS A051521/A051522, independent exhaustive branch-and-bound verification of g(0)..g(7) and all four new explicit witnesses f(c_11)=11, f(c_10)=10, f(c_9)=9, f(c_8)=8 in Section 7, and programmatic declaration and line-number alignment check against paper/mathoverflow_467751.tex."
+
+alignment:
+  namespace: "Mathoverflow467751"
+  statements:
+    - source: "Theorem 1.1 (paper/mathoverflow_467751.tex); every nonnegative integer occurs infinitely often in OEIS A051521"
+      lean: "Mathoverflow467751.infinite_solutions_ncard_eq"
+      module: "Mathoverflow467751"
+      status: "proved"
+      note: "Proves that for every k : Nat, the set {c : Nat | 0 < c and (solutions c).ncard = k} is infinite."
+    - source: "Corollary 1.2 (paper/mathoverflow_467751.tex); affirmative resolution of MathOverflow question 467751 (Tong, 2024) and totality of OEIS A051522 (Wilson, 1999)"
+      lean: "Mathoverflow467751.mathoverflow_467751"
+      module: "Mathoverflow467751"
+      status: "proved"
+      note: "Proves that for every k : Nat there exists c : Nat with 0 < c and (solutions c).ncard = k."
+    - source: "Theorem 1.3 (paper/mathoverflow_467751.tex); universal Fermat-exponent squareful obstruction"
+      lean: "Mathoverflow467751.two_pow_lt_squarefulPart_pow_four"
+      module: "Mathoverflow467751"
+      status: "proved"
+      note: "Proves that for every m > 0 and all odd A, B, if 2^(m+1) * B * tau(A) = (2^m + 1) * A * tau(B) then 2^m < squarefulPart(A)^4."
+    - source: "Proposition 2.1 (paper/mathoverflow_467751.tex); finiteness of every divisor-quotient fiber"
+      lean: "Mathoverflow467751.finite_solutions"
+      module: "Mathoverflow467751"
+      status: "proved"
+      note: "Proves that (solutions c).Finite holds for every positive integer c."

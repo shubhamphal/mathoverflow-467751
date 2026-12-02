@@ -1,0 +1,16 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow467751.finite_solutions",
+    "Mathoverflow467751.two_pow_lt_squarefulPart_pow_four",
+    "Mathoverflow467751.infinite_solutions_ncard_eq",
+    "Mathoverflow467751.mathoverflow_467751"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}
